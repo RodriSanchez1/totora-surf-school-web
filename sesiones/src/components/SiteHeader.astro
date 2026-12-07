@@ -1,4 +1,9 @@
 ---
+/**
+ * The site header: the brand band with the logo mark, the site name and the language switch.
+ * Same pattern as the other Marejada projects; the band takes --c-brand and the logo stands where they put an emoji.
+ */
+import logo from '../assets/logo-mark.webp';
 import { LANGS, pathFor, switchLang, t, type Lang } from '../lib/i18n';
 
 interface Props {
@@ -13,7 +18,10 @@ const base = import.meta.env.BASE_URL;
 
 <header>
   <div class="wrap bar">
-    <a class="brand" href={pathFor(lang, '/', base)}>{name}</a>
+    <a class="brand" href={pathFor(lang, '/', base)}>
+      <img src={logo.src} width="32" height="32" alt="" />
+      <span>{name}</span>
+    </a>
     {
       langSwitch && (
         <nav class="lang" aria-label={t(lang, 'site.langLabel')}>
@@ -30,6 +38,8 @@ const base = import.meta.env.BASE_URL;
 
 <style>
   header {
+    /* A dark band: the ink focus ring would not show on it. */
+    --focus-ring: var(--c-yellow);
     background: var(--c-brand);
     color: var(--c-white);
   }
@@ -41,16 +51,27 @@ const base = import.meta.env.BASE_URL;
     padding-block: var(--s-3);
   }
   .brand {
-    font: 700 15px var(--font-head);
-    letter-spacing: 0.04em;
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-width: 0;
+    font: 15px var(--font-head);
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     text-decoration: none;
-    color: var(--c-white);
+    color: var(--c-yellow);
   }
-  .brand:hover {
+  .brand img {
+    flex: none;
+    width: 32px;
+    height: 32px;
+  }
+  .brand:hover span {
     text-decoration: underline;
+    text-decoration-color: currentColor;
   }
   .lang {
+    flex: none;
     display: flex;
     border: 2px solid var(--c-yellow);
     border-radius: 999px;
@@ -68,5 +89,12 @@ const base = import.meta.env.BASE_URL;
   .lang a[aria-current='page'] {
     background: var(--c-yellow);
     color: var(--c-ink);
+  }
+  /* The pill clips an outside ring: draw it inside the link. */
+  .lang a:focus-visible {
+    outline-offset: -5px;
+  }
+  .lang a[aria-current='page']:focus-visible {
+    outline-color: var(--c-ink);
   }
 </style>
