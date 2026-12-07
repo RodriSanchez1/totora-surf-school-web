@@ -1,6 +1,6 @@
 ---
 /**
- * Design system catalog (Marejada). It is not linked from the navigation.
+ * Design system catalog, in the theme the page sets on <html>. It is not linked from the navigation.
  * Before creating a new component, check whether it already exists here. If you create one, add it here.
  * Demo students use the avatars in public/avatars/demo-*.svg (made up, not real people).
  */
@@ -17,22 +17,25 @@ import { format, t } from '../editor/i18n';
 import { cursorSvg, ICONS, type IconName } from '../editor/lib/review/icons';
 import { checkPairs, parseColors } from '../lib/contrast';
 import { loadSite } from '../lib/site';
+import { THEME_TOKENS, THEMES, type Theme } from '../styles/themes/registry';
 import tokens from '../styles/tokens.css?raw';
 
 const site = await loadSite();
 const colors = parseColors(tokens);
 const checks = checkPairs(colors);
-const defaultFonts: [string, string][] = [
-  ['--font-display', 'Bungee Shade · page titles'],
-  ['--font-head', 'Bungee · headings, labels and buttons'],
-  ['--font-strong', 'Archivo Black · highlighted data and names'],
-  ['--font-body', 'system-ui · body text and fields'],
-];
 interface Props {
-  /** [token, label] pairs shown under Typography; a look that changes the fonts passes its own labels. */
-  fonts?: [string, string][];
+  /** The theme this page renders in (the same one BaseLayout puts on <html>). */
+  theme: Theme;
 }
-const { fonts = defaultFonts } = Astro.props;
+const { theme } = Astro.props;
+const liveTheme = site.theme;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const fonts: [string, string, string][] = [
+  ['--font-display', theme.fonts.display, 'page titles'],
+  ['--font-head', theme.fonts.head, 'headings, labels and buttons'],
+  ['--font-strong', theme.fonts.strong, 'highlighted data and names'],
+  ['--font-body', theme.fonts.body, 'body text and fields'],
+];
 const shadows = ['--shadow', '--shadow-hover', '--shadow-press'];
 
 const audioStates = ['login', 'ready', 'recording', 'cut', 'uploading', 'done', 'error'] as const;
@@ -52,10 +55,53 @@ const fmt = (r: number) => r.toFixed(2);
   <div class="wrap">
     <h1 class="title">Design system</h1>
     <p class="prose">
-      <strong>Marejada</strong> is the shared design system of the surf projects: same fonts, borders, hard shadows and components everywhere. Each project
-      changes only the colour values in <code>src/styles/tokens.css</code>. Everything below reads those tokens and the classes
-      in <code>src/styles/global.css</code>.
+      One design system, several themes. Every theme uses the same components and the same token names; it sets only type
+      and shape in <code>src/styles/themes/&lt;id&gt;.css</code>. Each project sets its colours in <code>src/styles/tokens.css</code>.
+      This page shows <strong>{theme.name}</strong> with this project's colours.
     </p>
+
+    <h2 class="section-title">Themes</h2>
+    <nav class="theme-switch" aria-label="Themes">
+      {
+        THEMES.map((th) => (
+          <a class="btn small" href={`${base}design/themes/${th.id}/`} aria-current={th.id === theme.id ? 'page' : undefined}>
+            {th.name}
+            {th.id === liveTheme && ' · live'}
+          </a>
+        ))
+      }
+    </nav>
+    <p class="state">registry: src/styles/themes/registry.ts · live theme: <code>theme</code> in src/data/site.yaml</p>
+    <div class="prose table-wrap">
+      <table class="themes">
+        <thead>
+          <tr><th>Theme</th><th>Look</th><th>Fonts</th><th>Shape</th><th>Origin</th><th>Used by</th></tr>
+        </thead>
+        <tbody>
+          {
+            THEMES.map((th) => (
+              <tr aria-current={th.id === theme.id ? 'true' : undefined}>
+                <td data-k="Theme">
+                  {th.name} <code>{th.id}</code>
+                </td>
+                <td data-k="Look">{th.description}</td>
+                <td data-k="Fonts">{[...new Set(Object.values(th.fonts))].join(', ')}</td>
+                <td data-k="Shape">{th.shape}</td>
+                <td data-k="Origin">{th.origin}</td>
+                <td data-k="Used by">
+                  {th.projects.map((p) => (
+                    <span class="project">
+                      {p.name}
+                      {p.note && <span class="note"> ({p.note})</span>}
+                    </span>
+                  ))}
+                </td>
+              </tr>
+            ))
+          }
+        </tbody>
+      </table>
+    </div>
 
     <h2 class="section-title">Colors</h2>
     <div class="swatches">
@@ -105,7 +151,7 @@ const fmt = (r: number) => r.toFixed(2);
 
     <h2 class="section-title">Typography</h2>
     <div class="prose">
-      {fonts.map(([v, label]) => <p style={`font-family: var(${v}); font-size: 22px; margin: 8px 0`}>{label}</p>)}
+      {fonts.map(([v, family, use]) => <p style={`font-family: var(${v}); font-size: 22px; margin: 8px 0`}>{family} · {use}</p>)}
       <p class="state">tokens: {fonts.map(([v]) => <code>{v} </code>)}</p>
     </div>
 
@@ -129,6 +175,7 @@ const fmt = (r: number) => r.toFixed(2);
         }
       </div>
       <p class="state"><code>--border</code> (<code>--border-w</code> ink), <code>--radius</code>, <code>--shadow-d</code>, <code>--lift</code>, <code>--press-time</code></p>
+      <p class="state">every theme sets: {THEME_TOKENS.map((v) => <code>{v} </code>)}</p>
     </div>
 
     <h2 class="section-title">SiteHeader</h2>
@@ -423,6 +470,24 @@ const fmt = (r: number) => r.toFixed(2);
   .state {
     font: 13px var(--font-head);
     margin: var(--s-5) 0 var(--s-2);
+  }
+  .theme-switch {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-3);
+  }
+  .theme-switch a[aria-current='page'] {
+    background: var(--c-yellow);
+  }
+  .themes tr[aria-current] td:first-child {
+    color: var(--c-brand);
+  }
+  .themes .project {
+    display: block;
+  }
+  .themes .note {
+    color: var(--c-muted);
+    font-family: var(--font-body);
   }
   .state .chip {
     margin-left: var(--s-1);
