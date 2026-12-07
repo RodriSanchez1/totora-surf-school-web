@@ -1,0 +1,14 @@
+# Config of the video editor at /sesiones/editor/ (schema: src/editor/config.ts). One entry only.
+- id: editor
+  # Time zone of the sessions. Review file names and clip times use it.
+  timeZone: America/Lima
+  # Surf spots offered in the footage form. Empty: the instructor types the spot.
+  spots: []
+  # Who can be tagged in a clip. color: red | sky | yellow | green | pink. After a change, run `npm run avatars`.
+  students: []
+  #   - { id: ana, name: Ana, color: sky }
+  # Google Drive upload. Without this block the work stays on the device: no login, no upload.
+  # drive:
+  #   folderId: "<Drive folder id>"
+  #   clientId: "<OAuth client id>.apps.googleusercontent.com"
+  #   contact: "<who gives access to the folder>"

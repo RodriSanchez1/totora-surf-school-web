@@ -9,3 +9,8 @@ function only<T>(entries: { data: T }[], file: string): T {
 export async function loadSite() {
   return only(await getCollection('site'), 'src/data/site.yaml');
 }
+
+/** The editor config (src/data/editor.yaml). */
+export async function loadEditorConfig() {
+  return only(await getCollection('editor'), 'src/data/editor.yaml');
+}

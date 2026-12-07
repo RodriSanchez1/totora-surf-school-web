@@ -1,0 +1,20 @@
+---
+/** The whole editor, from its config. The host page puts it inside an app shell (a box that does not scroll). */
+import VideoReview from './components/VideoReview.astro';
+import type { EditorConfig } from './config';
+import type { Lang } from './i18n';
+
+interface Props {
+  config: EditorConfig;
+  lang?: Lang;
+}
+
+const { config, lang = 'es' } = Astro.props;
+const audio = config.drive && {
+  driveFolder: config.drive.folderId,
+  googleClientId: config.drive.clientId,
+  contact: config.drive.contact,
+};
+---
+
+<VideoReview lang={lang} timeZone={config.timeZone} spots={config.spots} surfers={config.students} audio={audio} />
