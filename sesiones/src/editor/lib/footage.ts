@@ -1,5 +1,5 @@
 /**
- * The surf sessions whose footage the coach reviewed in a talk, and who was in the water.
+ * The surf sessions whose footage the reviewer reviewed in a talk, and who was in the water.
  * Shared by the upload page, scripts/import-session.mjs and the site. It imports nothing so Node can run it as is.
  */
 

@@ -1,5 +1,5 @@
 /**
- * Slow motion on /review/: holding |◀ ▶| or ← →, and dragging across the paused picture.
+ * Slow motion in the editor: holding |◀ ▶| or ← →, and dragging across the paused picture.
  * Pure; motion-page.ts runs it on the <video>.
  */
 

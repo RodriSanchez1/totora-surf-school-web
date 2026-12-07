@@ -1,7 +1,7 @@
 /**
  * The review work kept inside the folder of clips, in a hidden subfolder:
  *   .analysis/review.json             the FolderState (state.ts)
- *   .analysis/captures/<file>.jpg     each capture with the coach's drawing
+ *   .analysis/captures/<file>.jpg     each capture with the reviewer's drawing
  * Nothing is written until there is something to keep, so opening a folder only to watch leaves no trace.
  * videosIn (folder.ts) skips names that start with a dot, so this never shows up as clips.
  */

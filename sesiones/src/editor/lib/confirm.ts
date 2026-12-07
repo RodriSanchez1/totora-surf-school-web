@@ -14,7 +14,7 @@ export interface ConfirmOptions {
   thumb?: string;
 }
 
-/** The ConfirmDialog that is a direct child of root: on /review/ the recorder panel holds its own inside. */
+/** The ConfirmDialog that is a direct child of root: in the editor the recorder panel holds its own inside. */
 export function confirmIn(root: HTMLElement): HTMLDialogElement {
   return root.querySelector<HTMLDialogElement>(':scope > dialog[data-confirm]')!;
 }

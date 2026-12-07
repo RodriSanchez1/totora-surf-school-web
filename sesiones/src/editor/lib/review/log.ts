@@ -1,11 +1,11 @@
 /**
- * The review log: what the coach showed on /review/ and when, by the device clock.
+ * The review log: what the reviewer showed in the editor and when, by the device clock.
  * Shared by the review page, scripts/session-auto.mjs, scripts/review-timeline.mjs and scripts/import-session.mjs.
  * It imports nothing so Node can run it as is.
  *
  * Files in Drive (and in sessions/<date>/ once downloaded), with <group> = '<talk date>_<HHmmss>':
  *   <group>.review.json      the log
- *   <group>_cap-<n>.jpg      capture n, the paused frame with the coach's drawing on top
+ *   <group>_cap-<n>.jpg      capture n, the paused frame with the reviewer's drawing on top
  */
 
 interface Base {
@@ -54,7 +54,7 @@ export interface ReviewLog {
   version: 1;
   /** Date of the talk, 'YYYY-MM-DD' (the session the review belongs to). */
   talkDate: string;
-  /** '<talkDate>_<HHmmss>', the start of the review in the trip time zone. */
+  /** '<talkDate>_<HHmmss>', the start of the review in the configured time zone. */
   group: string;
   startedAt: string;
   events: ReviewEvent[];

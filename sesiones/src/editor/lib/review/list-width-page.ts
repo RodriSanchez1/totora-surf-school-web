@@ -22,7 +22,7 @@ function save(px: number) {
 }
 
 export function initListWidth(root: HTMLElement, handle: HTMLElement) {
-  /** What the coach chose. A window too narrow for it shows it narrower; moving the handle there saves what is shown. */
+  /** What the reviewer chose. A window too narrow for it shows it narrower; moving the handle there saves what is shown. */
   let wanted = readWidth(load());
   let shown = wanted;
   let drag: { id: number; x: number; from: number } | null = null;

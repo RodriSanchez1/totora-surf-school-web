@@ -1,10 +1,10 @@
 ---
 /**
- * The coach's video review: clips from disk, a player, drawing on the paused frame and captures.
+ * The reviewer's video review: clips from disk, a player, drawing on the paused frame and captures.
  * An app screen: the page does not scroll. The parent gives it a box (the app shell in BaseLayout, or a
  * fixed-height frame on /design/) and the video takes what the controls leave. The client logic is in
  * src/editor/lib/review/page.ts. With `demo` a filled-in state is shown and the script leaves it alone; with
- * `demo="login"`, the Google login that covers the screen until the coach signs in (only when Drive is set up).
+ * `demo="login"`, the Google login that covers the screen until the reviewer signs in (only when Drive is set up).
  */
 import { format, t, type Lang } from '../i18n';
 import type { Texts } from '../lib/review/page';
@@ -719,7 +719,7 @@ const demoClips = [
     -webkit-user-select: none;
     -webkit-touch-callout: none;
   }
-  /* Until the coach signs in, the login covers the screen and the rest keeps its place, unseen. */
+  /* Until the reviewer signs in, the login covers the screen and the rest keeps its place, unseen. */
   .gate {
     display: none;
     grid-area: 1 / 1 / -1 / -1;

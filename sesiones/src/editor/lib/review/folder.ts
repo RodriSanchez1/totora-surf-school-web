@@ -1,5 +1,5 @@
 /**
- * The clips on the coach's disk. Chrome and Edge can open a whole folder and remember it;
+ * The clips on the reviewer's disk. Chrome and Edge can open a whole folder and remember it;
  * other browsers pick files one by one. Nothing is copied: the page plays the File itself.
  */
 
@@ -41,7 +41,7 @@ export function isVideo(name: string): boolean {
 
 /**
  * Opens the folder picker, asking to read and write at once: one browser prompt covers loading the clips and
- * deleting the marked ones after the upload. Throws an AbortError DOMException if the coach cancels.
+ * deleting the marked ones after the upload. Throws an AbortError DOMException if the reviewer cancels.
  */
 export function pickFolder(): Promise<FileSystemDirectoryHandle> {
   return window.showDirectoryPicker!({ id: 'video-editor-review', mode: 'readwrite' });

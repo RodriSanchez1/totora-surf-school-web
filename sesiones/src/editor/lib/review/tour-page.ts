@@ -245,7 +245,7 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
     card.style.top = 'x' in spot ? `${spot.y}px` : '';
   }
 
-  /** `mark`: the coach closed it (Saltar, Esc, the last button), so it is remembered as seen. */
+  /** `mark`: the reviewer closed it (Saltar, Esc, the last button), so it is remembered as seen. */
   function close(mark: boolean) {
     if (!open) return;
     const was = open;
@@ -269,7 +269,7 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
     const pressed = pressable();
     if (!pressed) return show(index + 1, 1);
     close(true);
-    // The same click opens the picker: the browser still counts it as the coach's own.
+    // The same click opens the picker: the browser still counts it as the reviewer's own.
     if (!open) pressed.click();
   });
   back.addEventListener('click', () => show(index - 1, -1));

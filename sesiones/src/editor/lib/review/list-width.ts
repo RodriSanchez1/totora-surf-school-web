@@ -1,5 +1,5 @@
 /**
- * The width of the clip list on a laptop, which the coach drags: its limits, the step of the arrow keys and
+ * The width of the clip list on a laptop, which the reviewer drags: its limits, the step of the arrow keys and
  * reading back what this device remembers. Pure; list-width-page.ts wires it to the handle.
  */
 

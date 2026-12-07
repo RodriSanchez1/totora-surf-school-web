@@ -1,6 +1,6 @@
 /**
  * Controller of the video review page (VideoReview.astro).
- * Plays the coach's clips from disk, keeps the review log and the captures on the device,
+ * Plays the reviewer's clips from disk, keeps the review log and the captures on the device,
  * and uploads them to Drive at the end with the same login and resumable upload as the audio.
  */
 import { dayMonth, todayIn } from '../calendar';
@@ -207,7 +207,7 @@ export function init(root: HTMLElement): void {
   let state: FolderState = emptyState();
   /** Captures kept in memory too, in case the store fails. */
   const blobs = new Map<string, Blob>();
-  /** Whether the coach was already told that the folder could not be written. */
+  /** Whether the reviewer was already told that the folder could not be written. */
   let saveWarned = false;
   /** Counts paints of the captures, so a slow one can tell that a newer one started. */
   let shotsGen = 0;
@@ -431,7 +431,7 @@ export function init(root: HTMLElement): void {
     writes = writes.then(() => s.saveState(copy)).catch(saveFailed);
   }
 
-  /** A write failed: logged, and in a folder the coach is told once, since closing the page would lose the work. */
+  /** A write failed: logged, and in a folder the reviewer is told once, since closing the page would lose the work. */
   function saveFailed(e: unknown) {
     console.error(e);
     if (saveWarned || !(store instanceof FolderStore)) return;
@@ -1181,7 +1181,7 @@ export function init(root: HTMLElement): void {
     paintStatus();
   }
 
-  // --- Login: the review is only for accounts with access to the trip's folder ---
+  // --- Login: the review is only for accounts with access to the configured Drive folder ---
 
   async function signIn() {
     const error = $('[data-gate-error]');
@@ -1310,7 +1310,7 @@ export function init(root: HTMLElement): void {
 
   /** On load: the remembered folder if it can be read without asking; otherwise the browser's work and a reopen button. */
   async function restore() {
-    // The coach may have opened clips before IndexedDB answered: that choice stands.
+    // The reviewer may have opened clips before IndexedDB answered: that choice stands.
     if (!browser || place !== 'none') return;
     const handle = canPickFolder() ? await browser.folder() : undefined;
     if (handle && (await canRead(handle, false))) return loadFolder(handle);
@@ -1341,7 +1341,7 @@ export function init(root: HTMLElement): void {
   // --- Events ---
 
   video.addEventListener('play', () => {
-    // Slow motion plays, pauses and changes the rate for itself: that is not the coach playing.
+    // Slow motion plays, pauses and changes the rate for itself: that is not the reviewer playing.
     if (motion.quiet) return;
     ensureOpened();
     if (!pinned) sketch.clear();
@@ -1350,7 +1350,7 @@ export function init(root: HTMLElement): void {
     root.dataset.playing = 'true';
   });
   video.addEventListener('pause', () => {
-    // Slow motion plays, pauses and changes the rate for itself: that is not the coach playing.
+    // Slow motion plays, pauses and changes the rate for itself: that is not the reviewer playing.
     if (motion.quiet) return;
     root.dataset.playing = 'false';
     if (!video.ended) record({ type: 'pause', t: Math.round(video.currentTime * 1000) / 1000 });
@@ -1371,7 +1371,7 @@ export function init(root: HTMLElement): void {
       b.setAttribute('aria-checked', String(Number(b.dataset.rate) === video.defaultPlaybackRate));
     }
     $('[data-rate-label]').textContent = `${video.defaultPlaybackRate}×`;
-    // Slow motion plays, pauses and changes the rate for itself: that is not the coach playing. Its stop logs a pick.
+    // Slow motion plays, pauses and changes the rate for itself: that is not the reviewer playing. Its stop logs a pick.
     if (motion.quiet) return;
     recordRate();
   });
