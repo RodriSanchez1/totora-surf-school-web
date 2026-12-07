@@ -14,7 +14,7 @@ The sessions site of the surf school, at https://totorasurfschool.pe/sesiones/ (
 1. **Data, not code.** Names, the school, the time zone, students, spots and Drive values come from `src/data/`. UI strings go in `src/lib/i18n.ts` (site) or `src/editor/i18n.ts` (editor). If you write a school name, a person's name or a date in an `.astro` or a `.ts`, it is wrong.
 2. **The editor is portable.** `src/editor/` will move to its own app later. It imports nothing from the rest of this project and names no school. It gets everything through `src/editor/config.ts` (`EditorConfig`) and `EditorView.astro`. It expects from the host: the token names in `src/styles/tokens.css`, the global classes in `src/styles/global.css`, an app shell (`BaseLayout` with `app`) and avatars at `<base>avatars/<id>.svg`. `tests/editor-boundary.test.ts` enforces the imports and the names.
 3. **Privacy.** Videos, audio and transcripts never go in the repo. The editor plays videos from the device and uploads only captures and logs to Drive.
-4. **Design system first.** Use the tokens in `src/styles/tokens.css`; do not write loose colors or fonts. Long text goes in `.prose`, on paper. The token VALUES are provisional: a separate issue creates the design system (tokens, `global.css`, a `/design/` catalog) from the landing brand. It changes values, not names. Until the catalog exists, show a new component on a proposal page.
+4. **Design system first.** The site uses the shared design system of the owner's surf projects. It has named themes with the same components and the same token names: **Marejada** (live here) and **Desplayado** (origin: surftriplapedre). A theme sets only type and shape; the colours are this project's palette in `src/styles/tokens.css`. Components read only tokens, never a font, a corner size or a case of their own, so they work under every theme unchanged. Before creating a component, check the catalog at `/sesiones/design/` and `src/components/`. If you create one, add it to the catalog and look at it in every theme (`/sesiones/design/themes/<id>/`). Long text goes in `.prose`, on paper. Delete, errors and recording use `--c-danger`, never a student accent. A new colour pair goes in `PAIRS` in `src/lib/contrast.ts`, so `tests/tokens.test.ts` checks it. Spec: `docs/superpowers/specs/2026-12-07-sesiones-design-system-design.md`.
 5. **New designs are drawn locally.** A new UI design starts from the tokens and the existing components and is drawn as a proposal page: `src/pages/design/proposals/<topic>.astro`, seen at `/sesiones/design/proposals/<topic>/` in `npm run dev`. Show the options side by side, then only the chosen one. The feature's last task deletes the page; the spec records the decision.
 6. **Nothing visible from outside without confirmation.** Do not push, open or merge PRs, or change GitHub settings unless the human confirms it in that conversation.
 7. **Git.** Work on `feat/...` or `fix/...` branches. Commits in English, imperative mood, short.
@@ -25,12 +25,16 @@ The sessions site of the surf school, at https://totorasurfschool.pe/sesiones/ (
 
 ```
 astro.config.mjs              site, base '/sesiones/', trailing slashes
-src/data/site.yaml            site name
+src/data/site.yaml            site name and theme (the live design system theme)
 src/data/editor.yaml          editor config: time zone, spots, students, Drive (schema: src/editor/config.ts)
 src/content.config.ts         collections "site" and "editor"
 src/lib/i18n.ts               site strings (es, en, pt), URL helpers, language routes
 src/lib/site.ts               loadSite(), loadEditorConfig()
-src/styles/                   tokens.css (provisional values), global.css
+src/styles/                   tokens.css (this project's palette, shared token names), global.css
+src/styles/themes/            one CSS file per theme (marejada.css, desplayado.css) and registry.ts (the list of themes)
+src/lib/contrast.ts           colour pairs and their WCAG contrast (catalog + tests/tokens.test.ts)
+src/pages/design.astro        design system catalog at /sesiones/design/, in the live theme (demo students: public/avatars/demo-*.svg)
+src/pages/design/themes/      the catalog in each registered theme, at /sesiones/design/themes/<id>/
 src/components/               BaseLayout (app shell with `app`), SiteHeader
 src/views/                    body of each page (they receive lang)
 src/pages/[...lang]/          home in every language (paths from LANGS)
@@ -69,7 +73,7 @@ If a subagent gets stuck or finds an open decision, it goes back to the main mod
 
 ### Add a student  ·  Haiku
 
-1. Add `{ id, name, color }` under `students` in `src/data/editor.yaml`. `id` is lowercase letters, digits and hyphens; `color` is `red | sky | yellow | green | pink`.
+1. Add `{ id, name, color }` under `students` in `src/data/editor.yaml`. `id` is lowercase letters, digits and hyphens (not `demo-...`: the catalog uses those); `color` is `red | sky | yellow | green | pink`.
 2. `npm run avatars` writes `public/avatars/<id>.svg`.
 3. `npm run build`.
 
@@ -83,6 +87,11 @@ The editor uploads captures and review logs straight from the browser to a Drive
 4. Clients → OAuth client ID, type **Web application**, origins `https://totorasurfschool.pe` and `http://localhost:4321`. Origins have no path.
 5. In `src/data/editor.yaml`, add `drive: { folderId, clientId, contact }`. `contact` is the name shown when an account has no access.
 6. Never commit the `client_secret_*.json` that Google downloads.
+
+### Switch or add a theme  ·  Sonnet
+
+- **Switch:** set `theme: <id>` in `src/data/site.yaml`. The id must be in `src/styles/themes/registry.ts`, or the build fails. `BaseLayout` puts it on `<html data-theme>`, for the site and the editor.
+- **Add:** write `src/styles/themes/<id>.css`. Import its fonts from `@fontsource` and set every token in `THEME_TOKENS` (registry.ts) inside `:root[data-theme='<id>']`. Prefer a new token, added to every theme, over a rule for one component. Then add the theme to `THEMES` in `registry.ts`. `tests/themes.test.ts` fails if the file and the entry do not match. The catalog page `/sesiones/design/themes/<id>/` appears on its own.
 
 ### Add a language to the site  ·  Sonnet
 

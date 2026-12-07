@@ -1,3 +1,5 @@
 # The sessions site. One entry only.
+# theme: the design system theme (src/styles/themes/registry.ts).
 - id: site
   name: Totora Surf School
+  theme: marejada

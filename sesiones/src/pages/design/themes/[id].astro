@@ -1,0 +1,18 @@
+---
+/** The design system catalog in one registered theme (src/styles/themes/registry.ts). */
+import BaseLayout from '../../../components/BaseLayout.astro';
+import DesignCatalog from '../../../views/DesignCatalog.astro';
+import { loadSite } from '../../../lib/site';
+import { THEMES, type Theme } from '../../../styles/themes/registry';
+
+export function getStaticPaths() {
+  return THEMES.map((theme) => ({ params: { id: theme.id }, props: { theme } }));
+}
+
+const { theme } = Astro.props as { theme: Theme };
+const site = await loadSite();
+---
+
+<BaseLayout title={`Design system (${theme.name}) · ${site.name}`} lang="es" langSwitch={false} theme={theme.id}>
+  <DesignCatalog theme={theme} />
+</BaseLayout>

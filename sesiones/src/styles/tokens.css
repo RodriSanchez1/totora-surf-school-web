@@ -1,44 +1,46 @@
 /*
- * Design tokens. PROVISIONAL: a minimal neutral set taken from the landing page (Tailwind config in the repo's
- * index.html, Tailwind default grays, Inter). The design-system issue replaces these values; it does not need to
- * rename them. Keep the names: the editor and the site use them.
+ * Design tokens shared by every theme of the design system, and this project's colour palette.
+ * Token names are the same in every project and every theme, so a component moves between them unchanged.
+ * Themes (Marejada, Desplayado) set type and shape in src/styles/themes/; projects set only the colour values here.
+ * Spec: docs/superpowers/specs/2026-12-07-sesiones-design-system-design.md. Catalog at /sesiones/design/.
+ * tests/tokens.test.ts checks the contrast pairs (WCAG 2.2 AA). Colours are 6-digit hex so the catalog and the test
+ * can read them.
  */
 :root {
-  /* Base palette */
-  --c-page: #f9f9f7; /* page background (landing totora.cream) */
-  --c-paper: #ffffff; /* cards and reading blocks */
+  /* Palette (Totora's colours) */
+  --c-page: #e3f0f9; /* Espuma: page background (surftriplapedre names this role --c-orange) */
+  --c-brand: #004e86; /* Azul Totora: the header band (not in surftriplapedre) */
+  --c-red: #ff7a6e; /* Coral: a student accent only, never delete or errors */
+  --c-yellow: #fecb46; /* Sol: primary action, chosen language; also a student accent */
+  --c-ink: #06294a; /* Fondo marino: text, borders, hard shadows */
+  --c-paper: #ffffff;
   --c-white: #ffffff;
-  --c-ink: #1f2937; /* text and borders (Tailwind gray-800) */
-  --c-muted: #6b7280; /* secondary text (Tailwind gray-500) */
-  --c-brand: #004e86; /* landing totora.dark */
-  --c-yellow: #fecb46; /* primary action (landing totora.yellow) */
-  --c-red: #dc2626; /* delete, recording (Tailwind red-600) */
+  --c-muted: #3b5670;
+
+  /* Delete, errors, recording: white text on it, readable as text on paper and page (not in surftriplapedre) */
+  --c-danger: #c81e1e;
 
   /* Dims the screen around what the guided tour points at */
   --scrim: color-mix(in srgb, var(--c-ink) 62%, transparent);
 
-  /* Keyboard focus ring */
-  --focus-ring: var(--c-brand);
+  /* Keyboard focus ring on the page and on paper. Dark surfaces (the header band) set it to --c-yellow. */
+  --focus-ring: var(--c-ink);
 
-  /* Student accents (src/data/editor.yaml → students[].color) */
-  --c-sky: #4aa0d8; /* landing totora.light */
-  --c-green: #16a34a; /* Tailwind green-600 */
-  --c-pink: #db2777; /* Tailwind pink-600 */
+  /* Student accents (editor config → students[].color, with --c-red and --c-yellow above).
+     Every accent is light enough for ink text (≥ 4.5:1): a chip is always ink on its accent. */
+  --c-sky: #4aa0d8;
+  --c-green: #3cc46e;
+  --c-pink: #f47ab4;
 
-  /* Typography: Inter everywhere, like the landing */
-  --font-display: 'Inter', system-ui, sans-serif;
-  --font-head: 'Inter', system-ui, sans-serif;
-  --font-strong: 'Inter', system-ui, sans-serif;
-  --font-body: 'Inter', system-ui, sans-serif;
-
-  /* Shape */
-  --border-w: 2px;
+  /* Type and shape come from the active theme (src/styles/themes/<id>.css, list in themes/registry.ts):
+     --font-display, --font-head, --font-strong, --font-body, --head-case, --head-tracking, --h3-size,
+     --border-w, --radius, --radius-control, --shadow-d, --band-pattern, --band-border-w, --band-pad, --brand-size.
+     The tokens below derive from them. */
   --border: var(--border-w) solid var(--c-ink);
-  --radius: 8px;
-  --shadow-d: 2px;
   --shadow: var(--shadow-d) var(--shadow-d) 0 var(--c-ink);
 
-  /* Pressing (.pressable): see global.css */
+  /* Pressing (.pressable): hover lifts a raised surface by half its shadow and the shadow grows by the same,
+     so its foot stays put; pressing pushes it in by the same amount. Change --shadow-d and all of it follows. */
   --lift: calc(var(--shadow-d) / 2);
   --shadow-hover: calc(var(--shadow-d) + var(--lift)) calc(var(--shadow-d) + var(--lift)) 0 var(--c-ink);
   --shadow-press: calc(var(--shadow-d) - var(--lift)) calc(var(--shadow-d) - var(--lift)) 0 var(--c-ink);

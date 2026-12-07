@@ -55,7 +55,7 @@ a:hover {
 }
 
 :focus-visible {
-  outline: 3px solid var(--c-sky);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -89,10 +89,10 @@ a:hover {
   font-size: 20px;
 }
 .prose h3 {
-  font-size: 15px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--c-red);
+  font-size: var(--h3-size);
+  text-transform: var(--head-case);
+  letter-spacing: var(--head-tracking);
+  color: var(--c-brand);
 }
 .prose > :first-child {
   margin-top: 0;
@@ -122,7 +122,8 @@ td {
 }
 th {
   font: 12px var(--font-head);
-  letter-spacing: 0.04em;
+  text-transform: var(--head-case);
+  letter-spacing: var(--head-tracking);
 }
 td:first-child {
   font-family: var(--font-strong);
@@ -173,7 +174,7 @@ td:first-child {
   color: var(--c-ink);
   background: var(--c-white);
   border: var(--border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-control);
   padding: var(--s-3) var(--s-4);
   cursor: pointer;
   text-decoration: none;
@@ -193,7 +194,7 @@ td:first-child {
   font-size: 14px;
 }
 .btn.record {
-  background: var(--c-red);
+  background: var(--c-danger);
   color: var(--c-white);
   font-size: 20px;
   padding: var(--s-4) var(--s-5);
@@ -213,7 +214,7 @@ td:first-child {
   border-left-color: var(--c-yellow);
 }
 .notice.error {
-  border-left-color: var(--c-red);
+  border-left-color: var(--c-danger);
 }
 
 /* Surfer chip. --accent is the surfer's color; .out (or an unticked checkbox inside) = not in the water. */
@@ -240,7 +241,7 @@ td:first-child {
   cursor: pointer;
 }
 .chip:focus-within {
-  outline: 3px solid var(--c-sky);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 .chip input {
