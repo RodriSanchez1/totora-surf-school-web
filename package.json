@@ -8,7 +8,6 @@
     "build": "vite build",
     "build:all": "vite build && npm --prefix sesiones run build && rm -rf dist/sesiones && cp -r sesiones/dist dist/sesiones",
     "preview": "vite preview",
-    "deploy": "vite build && gh-pages -d dist",
     "start": "vite preview"
   },
   "dependencies": {
