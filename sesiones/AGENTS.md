@@ -14,7 +14,7 @@ The sessions site of the surf school, at https://totorasurfschool.pe/sesiones/ (
 1. **Data, not code.** Names, the school, the time zone, students, spots and Drive values come from `src/data/`. UI strings go in `src/lib/i18n.ts` (site) or `src/editor/i18n.ts` (editor). If you write a school name, a person's name or a date in an `.astro` or a `.ts`, it is wrong.
 2. **The editor is portable.** `src/editor/` will move to its own app later. It imports nothing from the rest of this project and names no school. It gets everything through `src/editor/config.ts` (`EditorConfig`) and `EditorView.astro`. It expects from the host: the token names in `src/styles/tokens.css`, the global classes in `src/styles/global.css`, an app shell (`BaseLayout` with `app`) and avatars at `<base>avatars/<id>.svg`. `tests/editor-boundary.test.ts` enforces the imports and the names.
 3. **Privacy.** Videos, audio and transcripts never go in the repo. The editor plays videos from the device and uploads only captures and logs to Drive.
-4. **Design system first.** Use the tokens in `src/styles/tokens.css`; do not write loose colors or fonts. Long text goes in `.prose`, on paper. The token VALUES are provisional: a separate issue creates the design system (tokens, `global.css`, a `/design/` catalog) from the landing brand. It changes values, not names. Until the catalog exists, show a new component on a proposal page.
+4. **Design system first.** The site uses **Marejada**, the shared design system of the owner's surf projects (origin: surftriplapedre): only the colour values are this project's. Before creating a component, check the catalog at `/sesiones/design/` (`src/pages/design.astro`) and `src/components/`. Use the tokens in `src/styles/tokens.css` and do not write loose colors or fonts; keep the token names, so components move between projects unchanged. If you create a component, add it to the catalog. Long text goes in `.prose`, on paper. Delete, errors and recording use `--c-danger`, never a student accent. A new colour pair goes in `PAIRS` in `src/lib/contrast.ts`, so `tests/tokens.test.ts` checks it. Spec: `docs/superpowers/specs/2026-12-07-sesiones-design-system-design.md`.
 5. **New designs are drawn locally.** A new UI design starts from the tokens and the existing components and is drawn as a proposal page: `src/pages/design/proposals/<topic>.astro`, seen at `/sesiones/design/proposals/<topic>/` in `npm run dev`. Show the options side by side, then only the chosen one. The feature's last task deletes the page; the spec records the decision.
 6. **Nothing visible from outside without confirmation.** Do not push, open or merge PRs, or change GitHub settings unless the human confirms it in that conversation.
 7. **Git.** Work on `feat/...` or `fix/...` branches. Commits in English, imperative mood, short.
@@ -30,7 +30,9 @@ src/data/editor.yaml          editor config: time zone, spots, students, Drive (
 src/content.config.ts         collections "site" and "editor"
 src/lib/i18n.ts               site strings (es, en, pt), URL helpers, language routes
 src/lib/site.ts               loadSite(), loadEditorConfig()
-src/styles/                   tokens.css (provisional values), global.css
+src/styles/                   tokens.css (Marejada, this project's colours), global.css
+src/lib/contrast.ts           colour pairs and their WCAG contrast (catalog + tests/tokens.test.ts)
+src/pages/design.astro        design system catalog at /sesiones/design/ (demo students: public/avatars/demo-*.svg)
 src/components/               BaseLayout (app shell with `app`), SiteHeader
 src/views/                    body of each page (they receive lang)
 src/pages/[...lang]/          home in every language (paths from LANGS)
@@ -69,7 +71,7 @@ If a subagent gets stuck or finds an open decision, it goes back to the main mod
 
 ### Add a student  ·  Haiku
 
-1. Add `{ id, name, color }` under `students` in `src/data/editor.yaml`. `id` is lowercase letters, digits and hyphens; `color` is `red | sky | yellow | green | pink`.
+1. Add `{ id, name, color }` under `students` in `src/data/editor.yaml`. `id` is lowercase letters, digits and hyphens (not `demo-...`: the catalog uses those); `color` is `red | sky | yellow | green | pink`.
 2. `npm run avatars` writes `public/avatars/<id>.svg`.
 3. `npm run build`.
 
