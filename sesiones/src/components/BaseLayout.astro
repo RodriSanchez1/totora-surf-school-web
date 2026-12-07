@@ -17,9 +17,11 @@ interface Props {
   langSwitch?: boolean;
   /** App shell: fills the screen (100dvh), no footer and no page scroll. For tools like the editor. */
   app?: boolean;
+  /** Class on <body>: lets a design proposal scope its look to the whole page, header included. */
+  bodyClass?: string;
 }
 
-const { title, lang, description, langSwitch = true, app = false } = Astro.props;
+const { title, lang, description, langSwitch = true, app = false, bodyClass } = Astro.props;
 const site = await loadSite();
 ---
 
@@ -32,7 +34,7 @@ const site = await loadSite();
     <title>{title}</title>
     {description && <meta name="description" content={description} />}
   </head>
-  <body data-app={app ? '' : undefined}>
+  <body class={bodyClass} data-app={app ? '' : undefined}>
     <SiteHeader lang={lang} name={site.name} langSwitch={langSwitch} />
     <main>
       <slot />
