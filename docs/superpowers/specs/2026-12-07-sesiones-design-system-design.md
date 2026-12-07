@@ -1,14 +1,59 @@
-# Sessions site design system: Marejada
+# Sessions site design system: two themes, Marejada live
 
 Date: 2026-12-07. Status: decided by the owner. Scope: `sesiones/`.
 
 ## Decision
 
-The sessions site uses **Marejada**. Marejada is the shared design system of the owner's surf projects. Its origin is surftriplapedre (`src/styles/tokens.css`, `src/styles/global.css`, `src/components/`, `/design/`). Between projects, only the colour tokens change. Fonts, borders, radius, hard shadows, spacing, the press pattern, the global classes and the component patterns stay the same. A component moves between projects unchanged.
+The owner's surf projects share **one design system with named themes**. The themes use the same components and the same token names. A component works under any theme with no change. A theme sets only type and shape. Colours are the project's palette and stay apart from the theme.
 
-The owner chose the "Marejada" column of the proposal page on 2026-12-07: "así todos los proyectos relacionados al surf que hago tienen una identidad definida". The proposal's Fredoka type, large radii and swell rings are not part of the decision. Only its colour set is.
+There are two themes, kept in parallel:
 
-surftriplapedre does not call its system "Marejada" yet. This work does not change that repo.
+- **Marejada** is the live theme of the Totora sessions site. Origin: Totora, 2026-12-07 (it began as the proposal page `/design/proposals/marejada/`). Fredoka for titles, buttons and numbers, Inter for body text, sentence case, pill buttons, very rounded cards (18 px), 3 px ink borders, a 4 px hard ink shadow and swell rings on the header band.
+- **Desplayado** is the look of surftriplapedre, the La Pedrera surftrip site. Bungee Shade, Bungee and Archivo Black, a system body font, uppercase heads, 8 px corners, 3 px ink borders, a 4 px hard ink shadow and a flat header band. surftriplapedre has not adopted the theme files yet.
+
+An earlier version of this spec called the La Pedrera look "Marejada" and kept the proposal's Fredoka look out. The owner reversed that on 2026-12-07: the rounded look took the name Marejada and became live; the La Pedrera look took the name Desplayado.
+
+## How themes work
+
+- `src/styles/tokens.css` holds the palette (`--c-*`), the spacing scale, `--max-w` and the tokens that derive from the theme (`--border`, `--shadow`, `--lift`, `--shadow-hover`, `--shadow-press`).
+- `src/styles/themes/<id>.css` sets every theme token inside `:root[data-theme='<id>']`. It also imports its fonts from `@fontsource`.
+- `src/styles/themes/registry.ts` lists the themes (id, name, a one-line Spanish description, origin, fonts, shape, projects) and `THEME_TOKENS`, the tokens each theme must set.
+- `src/data/site.yaml` picks the live theme (`theme: marejada`). The schema rejects an id that is not in the registry.
+- `BaseLayout` puts `data-theme` on `<html>`. It bundles every theme file, but a browser downloads only the fonts a page uses, so a page fetches only its own theme's fonts. The editor page uses the same layout, so it follows the site's theme. `src/editor/` names no theme.
+- `tests/themes.test.ts` fails when a registered theme has no CSS file, when a CSS file has no registry entry, when a theme sets a different token list, or when `tokens.css` sets a theme token.
+
+The theme tokens:
+
+| Token | Marejada | Desplayado |
+|---|---|---|
+| `--font-display`, `--font-head`, `--font-strong` | Fredoka (semibold) | Bungee Shade, Bungee, Archivo Black |
+| `--font-body` | Inter | system-ui |
+| `--head-case` | `none` | `uppercase` |
+| `--head-tracking` | `0` | `0.06em` |
+| `--h3-size` (`.prose h3`) | 17 px | 15 px |
+| `--border-w` | 3 px | 3 px |
+| `--radius` (cards, notices) | 18 px | 8 px |
+| `--radius-control` (`.btn`) | 999 px (pill) | 8 px |
+| `--shadow-d` | 4 px | 4 px |
+| `--band-pattern` (over `--c-brand`) | swell rings | `none` |
+| `--band-border-w` | 3 px | 0 |
+| `--band-pad` | `--s-4` | `--s-3` |
+| `--brand-size` (site name) | 21 px | 15 px |
+
+One Marejada detail stays a rule in `marejada.css`: the logo mark sits on a white round badge. A token cannot express it without several single-use tokens.
+
+Desplayado uses one tracking value for every head. surftriplapedre uses 0.04em on table heads and 0.08em on the site name; the difference is too small to need more tokens.
+
+### Add a theme
+
+1. Write `src/styles/themes/<id>.css`: import its fonts from `@fontsource` and set every token in `THEME_TOKENS` inside `:root[data-theme='<id>']`.
+2. Add an entry to `THEMES` in `src/styles/themes/registry.ts`.
+3. `npm test` checks that the two match. The catalog gets `/sesiones/design/themes/<id>/` on its own.
+4. To make it live, set `theme: <id>` in `src/data/site.yaml`.
+
+### Palette per project
+
+Each project sets its own colour values in `tokens.css` and keeps the names. The Totora palette is below. surftriplapedre keeps its own colours.
 
 ## Totora colour set
 
@@ -27,20 +72,11 @@ surftriplapedre does not call its system "Marejada" yet. This work does not chan
 | `--c-green` | `#3cc46e` | Student accent, success, progress |
 | `--c-pink` | `#f47ab4` | Student accent |
 
-Token names follow surftriplapedre, with three differences:
+Colour token names follow surftriplapedre, with three differences:
 
 - `--c-page` is the page background. surftriplapedre names this role `--c-orange`. The Totora editor already used `--c-page`, so the name stays.
 - `--c-brand` is new. surftriplapedre has no brand colour apart from its page.
 - `--c-danger` is new (see the contrast fixes).
-
-## Type and shape (shared, from surftriplapedre)
-
-- `--font-display`: Bungee Shade, for page titles.
-- `--font-head`: Bungee, for headings, labels and buttons.
-- `--font-strong`: Archivo Black, for highlighted data and names.
-- `--font-body`: system-ui, for running text and fields.
-- The fonts are self-hosted with `@fontsource/bungee`, `@fontsource/bungee-shade` and `@fontsource/archivo-black`. The site makes no Google Fonts request. Inter is removed.
-- `--border-w: 3px` ink, `--radius: 8px`, `--shadow-d: 4px` hard ink shadow, `--lift` and `--press-time` for `.btn` and `.pressable`, spacing `--s-1` to `--s-6` on a scale of 4.
 
 ## Contrast fixes
 
@@ -56,18 +92,19 @@ The proposal page listed these failures. Each fix is the simplest one that stays
 
 ## Catalog
 
-`/sesiones/design/` (`src/pages/design.astro`) follows surftriplapedre's `/design/`. It is not linked from the navigation. It shows:
+`/sesiones/design/` (`src/pages/design.astro`) follows surftriplapedre's `/design/`. It is not linked from the navigation. It renders in the live theme. `/sesiones/design/themes/<id>/` (`src/pages/design/themes/[id].astro`) renders the same view, `src/views/DesignCatalog.astro`, in each registered theme. The pages come from the registry. It shows:
 
+- the themes from the registry, with a switch to each theme's page;
 - every colour token with its hex value, the focus ring and the student accents;
 - the contrast table, built from the same pairs as the test;
-- the fonts, the spacing scale and the three shadows;
+- the fonts of the theme, the spacing scale, the three shadows and the theme token list;
 - `SiteHeader`, the press pattern, buttons, notices, chips, progress, `.prose` and tables;
 - `Avatar`, `AudioUploader` in each state, `VideoReview` (open clip, pending upload, login), `TourOverlay`, `ReviewKeys`, `ConfirmDialog`, `ToolIcon` and the drawing cursors.
 
 Demo students use made-up avatars in `public/avatars/demo-*.svg`.
 
-New components, such as a monthly calendar or a session card, use the same patterns and go into the catalog when a feature needs them.
+New components, such as a monthly calendar or a session card, use the same patterns and go into the catalog when a feature needs them. Check them in both themes.
 
 ## Header
 
-`SiteHeader` keeps surftriplapedre's pattern: a band, the brand in Bungee and yellow, and a yellow pill language switch. The band is `--c-brand`, and the Totora logo mark stands where surftriplapedre puts an emoji.
+`SiteHeader` keeps surftriplapedre's pattern: a band, the site name in `--font-head` and yellow, and a yellow pill language switch. The band is `--c-brand` with the theme's `--band-pattern` on top, and the Totora logo mark stands where surftriplapedre puts an emoji.
