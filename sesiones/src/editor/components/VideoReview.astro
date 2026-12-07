@@ -767,14 +767,21 @@ const demoClips = [
   .spacer {
     flex: 1;
   }
-  /* Narrow screens: the date box shrinks instead of covering the buttons next to it. */
+  /* Narrow screens: the date box shrinks down to a whole date (dd/mm/yyyy and its calendar icon), never less.
+     When the bar is full (recording, an analysis open and captures to upload), the buttons wrap to a second row. */
+  .bar {
+    flex-wrap: wrap;
+    row-gap: var(--s-2);
+  }
   .field {
     display: flex;
     align-items: center;
     gap: var(--s-2);
     font: 13px var(--font-head);
-    flex: 0 1 10rem;
+    /* The basis decides when the row wraps: a whole date, growing up to 10rem when there is room. */
+    flex: 1 0 8.5rem;
     min-width: 0;
+    max-width: 10rem;
   }
   select,
   input[type='date'] {
@@ -2101,6 +2108,7 @@ const demoClips = [
     }
     .field {
       flex: none;
+      max-width: none;
     }
     select,
     input[type='date'] {
