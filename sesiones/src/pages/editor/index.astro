@@ -7,7 +7,7 @@ import { loadEditorConfig, loadSite } from '../../lib/site';
 const [site, config] = await Promise.all([loadSite(), loadEditorConfig()]);
 ---
 
-<BaseLayout title={`${t('es', 'review.title')} · ${site.name}`} lang="es" langSwitch={false} app>
+<BaseLayout title={`${t('es', 'review.title')} · ${site.name}`} description={t('es', 'review.description')} lang="es" langSwitch={false} app>
   <h1 class="visually-hidden">{t('es', 'review.title')}</h1>
   <EditorView config={config} lang="es" />
 </BaseLayout>

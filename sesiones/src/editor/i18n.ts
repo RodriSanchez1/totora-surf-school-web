@@ -38,6 +38,7 @@ const es = {
   'audio.errorLogin': 'No se pudo entrar con Google. Probá de nuevo.',
   'audio.errorMic': 'No hay permiso para usar el micrófono. Habilitalo en el navegador (el candado al lado de la dirección) o subí un archivo.',
   'review.title': 'Análisis de video',
+  'review.description': 'Editor de análisis de video para las sesiones de la escuela.',
   'review.session': 'Sesión',
   'review.pickFolder': 'Elegir carpeta de videos',
   'review.pickFiles': 'Elegir videos',
