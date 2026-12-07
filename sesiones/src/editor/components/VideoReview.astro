@@ -1,0 +1,2336 @@
+---
+/**
+ * The coach's video review: clips from disk, a player, drawing on the paused frame and captures.
+ * An app screen: the page does not scroll. The parent gives it a box (the app shell in BaseLayout, or a
+ * fixed-height frame on /design/) and the video takes what the controls leave. The client logic is in
+ * src/editor/lib/review/page.ts. With `demo` a filled-in state is shown and the script leaves it alone; with
+ * `demo="login"`, the Google login that covers the screen until the coach signs in (only when Drive is set up).
+ */
+import { format, t, type Lang } from '../i18n';
+import type { Texts } from '../lib/review/page';
+import AudioUploader from './AudioUploader.astro';
+import Avatar from './Avatar.astro';
+import ReviewKeys from './ReviewKeys.astro';
+import ConfirmDialog from './ConfirmDialog.astro';
+import TourOverlay from './TourOverlay.astro';
+import ToolIcon from './ToolIcon.astro';
+import { DEFAULT_W, MAX_W, MIN_W } from '../lib/review/list-width';
+
+interface Props {
+  lang: Lang;
+  timeZone: string;
+  spots?: string[];
+  surfers: { id: string; name: string; color: string }[];
+  audio?: { driveFolder: string; googleClientId: string; contact: string };
+  demo?: boolean | 'login' | 'pending';
+}
+
+const { lang, timeZone, spots = [], surfers, audio, demo: demoProp = false } = Astro.props;
+const gated = audio !== undefined && (demoProp === 'login' || !demoProp);
+const demo = demoProp !== false;
+const demoPending = demoProp === 'pending';
+const texts: Texts = {
+  reopen: t(lang, 'review.reopen'),
+  noVideos: t(lang, 'review.noVideos'),
+  unplayable: t(lang, 'review.unplayable'),
+  approx: t(lang, 'review.approx'),
+  captureTagged: t(lang, 'review.captureTagged'),
+  captureUntagged: t(lang, 'review.captureUntagged'),
+  openCapture: t(lang, 'review.openCapture'),
+  clipTagged: t(lang, 'review.clipTagged'),
+  deleteCapture: t(lang, 'review.deleteCapture'),
+  finishCount: t(lang, 'review.finishCount'),
+  sessionLocked: t(lang, 'review.sessionLocked'),
+  restored: t(lang, 'review.restored'),
+  restoredFolder: t(lang, 'review.restoredFolder'),
+  folderReadOnly: t(lang, 'review.folderReadOnly'),
+  saveFailed: t(lang, 'review.saveFailed'),
+  uploadedMark: t(lang, 'review.uploadedMark'),
+  nothing: t(lang, 'review.nothing'),
+  uploading: t(lang, 'review.uploading'),
+  done: t(lang, 'review.done'),
+  errorUpload: t(lang, 'review.errorUpload'),
+  errorPermission: format(t(lang, 'audio.errorPermission'), { contact: audio?.contact ?? '' }),
+  errorLogin: t(lang, 'audio.errorLogin'),
+  whoSurfs: t(lang, 'review.whoSurfs'),
+  tags: t(lang, 'review.tags'),
+  willDelete: t(lang, 'review.willDelete'),
+  kindNames: {
+    landscape: t(lang, 'review.kindLandscape'),
+    extras: t(lang, 'review.kindExtras'),
+    delete: t(lang, 'review.kindDelete'),
+  },
+  keep: t(lang, 'review.keep'),
+  upload: t(lang, 'review.upload'),
+  uploadAndDelete: t(lang, 'review.uploadAndDelete'),
+  uploadAndDeleteOne: t(lang, 'review.uploadAndDeleteOne'),
+  deleteWarn: t(lang, 'review.deleteWarn'),
+  deleteCant: t(lang, 'review.deleteCant'),
+  doneDeleted: t(lang, 'review.doneDeleted'),
+  doneDeletedOne: t(lang, 'review.doneDeletedOne'),
+  deleteStays: t(lang, 'review.deleteStays'),
+  deleteDenied: t(lang, 'review.deleteDenied'),
+  deleteFailed: t(lang, 'review.deleteFailed'),
+  deleteClip: t(lang, 'review.deleteClip'),
+  keepClip: t(lang, 'review.keepClip'),
+  deleteClipTitle: t(lang, 'review.deleteClipTitle'),
+  deleteClipBody: t(lang, 'review.deleteClipBody'),
+  deleteClipYes: t(lang, 'review.deleteClipYes'),
+  deleteCaptureTitle: t(lang, 'review.deleteCaptureTitle'),
+  deleteCaptureBody: t(lang, 'review.deleteCaptureBody'),
+  deleteCaptureYes: t(lang, 'review.deleteCaptureYes'),
+  discardTitle: t(lang, 'review.discardTitle'),
+  discardBody: t(lang, 'review.discardBody'),
+  discardYes: t(lang, 'review.discardYes'),
+  discardNo: t(lang, 'review.discardNo'),
+};
+const colors = [
+  { value: '#ffd400', token: 'var(--c-yellow)' },
+  { value: '#e4261c', token: 'var(--c-red)' },
+  { value: '#ffffff', token: 'var(--c-white)' },
+];
+const speeds = [1, 0.5, 0.25];
+const kinds = [
+  { id: 'landscape', icon: '🏞', label: t(lang, 'review.kindLandscape') },
+  { id: 'extras', icon: '🎉', label: t(lang, 'review.kindExtras') },
+] as const;
+const demoClips = [
+  { time: '10:38', name: 'C0231.MP4', length: '0:24', tags: surfers.slice(1, 3) },
+  { time: '10:42', name: 'C0232.MP4', length: '0:31', active: true, capture: true, tags: surfers.slice(0, 1) },
+  { time: '10:47', name: 'C0233.MP4', length: '0:19', kinds: '🏞' },
+  { time: '≈10:55', name: 'C0234.MOV', length: '0:40', broken: true },
+  { time: '11:06', name: 'C0236.MP4', length: '0:22', remove: true },
+];
+---
+
+<section
+  class="review"
+  data-review={!demo ? '' : undefined}
+  data-demo={demo ? '' : undefined}
+  data-folder={audio?.driveFolder}
+  data-client-id={audio?.googleClientId}
+  data-time-zone={timeZone}
+  data-texts={JSON.stringify(texts)}
+  data-list={demo ? 'open' : undefined}
+  data-record="closed"
+  data-tags={demo && !demoPending ? 'open' : 'closed'}
+  data-outbox={demoPending ? 'open' : 'closed'}
+  data-tool={demo ? 'arrow' : ''}
+  data-has-clips={demo ? 'true' : 'false'}
+  data-view={demo ? 'ready' : 'empty'}
+  data-recording={demo ? 'true' : 'false'}
+  data-signed-in={gated ? 'false' : undefined}
+>
+  {
+    gated && (
+      <div class="gate">
+        <div class="card prose">
+          <p>{t(lang, 'review.gate')}</p>
+          <button type="button" class="btn primary" data-action="sign-in">
+            {t(lang, 'audio.login')}
+          </button>
+          <p class="help">{t(lang, 'audio.loginHelp')}</p>
+          <p class="notice error" data-gate-error hidden></p>
+        </div>
+      </div>
+    )
+  }
+  <div class="bar">
+    <button
+      type="button"
+      class="btn icon"
+      data-action="toggle-list"
+      aria-expanded={demo ? 'true' : 'false'}
+      title={t(lang, 'review.toggleList')}
+      aria-label={t(lang, 'review.toggleList')}
+    >
+      ☰
+    </button>
+    <label class="field" data-field>
+      <span class="field-label">{t(lang, 'review.session')}</span>
+      <input type="date" data-date required aria-describedby="lock-why" />
+      <span class="lock" data-lock-icon aria-hidden="true" hidden>🔒</span>
+      <span class="visually-hidden" id="lock-why" data-lock-why aria-hidden="true"></span>
+    </label>
+    <button type="button" class="btn bar-pick" data-action="pick-folder" data-lock title={t(lang, 'review.pickFolder')} aria-label={t(lang, 'review.pickFolder')}>
+      <span aria-hidden="true">📁</span><span class="label">{t(lang, 'review.pickFolder')}</span>
+    </button>
+    <label class="btn bar-pick" data-pick-files title={t(lang, 'review.pickFiles')} hidden>
+      <span aria-hidden="true">🎞</span><span class="label">{t(lang, 'review.pickFiles')}</span>
+      <input type="file" multiple accept="video/*,.mp4,.mov,.m4v" class="visually-hidden" data-files aria-label={t(lang, 'review.pickFiles')} />
+    </label>
+    <button type="button" class="btn reopen" data-action="reopen" data-lock hidden></button>
+    <span class="spacer"></span>
+    <button type="button" class="btn tour-replay" data-tour-replay title={t(lang, 'tour.replay')} aria-label={t(lang, 'tour.replay')}>?</button>
+    <button
+      type="button"
+      class="btn keys-open"
+      data-action="keys"
+      aria-haspopup="dialog"
+      title={t(lang, 'review.keysOpen')}
+      aria-label={t(lang, 'review.keysOpen')}
+    >
+      <ToolIcon name="keyboard" />
+    </button>
+    <button
+      type="button"
+      class="btn rec-toggle"
+      data-action="toggle-record"
+      aria-expanded="false"
+      aria-controls="record-pop"
+      title={t(lang, 'review.record')}
+      aria-label={t(lang, 'review.record')}
+    >
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="9" y="3" width="6" height="11" rx="3" />
+        <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" />
+      </svg><span class="rec-dot" aria-hidden="true"></span><span class="rec-label">{t(lang, 'review.recording')}</span>
+    </button>
+    <button type="button" class="btn" data-action="discard" data-lock title={t(lang, 'review.discard')} aria-label={t(lang, 'review.discard')} hidden={!demo}>
+      <span aria-hidden="true">🗑</span><span class="label wide-only" aria-hidden="true">{t(lang, 'review.discard')}</span>
+    </button>
+    {
+      audio && (
+        <button
+          type="button"
+          class="btn primary"
+          data-action="toggle-outbox"
+          data-outbox-toggle
+          aria-expanded={demoPending ? 'true' : 'false'}
+          aria-controls="outbox"
+          title={t(lang, 'review.openPending')}
+          aria-label={demo ? format(t(lang, 'review.finishCount'), { n: 3 }) : undefined}
+          hidden={!demo}
+        >
+          <span aria-hidden="true">⬆</span>
+          <span class="finish-long" data-finish-label>{demo ? format(t(lang, 'review.finishCount'), { n: 3 }) : ''}</span>
+          <span class="finish-short" data-finish-short>{demo ? 3 : ''}</span>
+        </button>
+      )
+    }
+
+    <div class="record-pop" id="record-pop" data-record-pop role="group" aria-labelledby="record-title">
+      <p class="record-title" id="record-title">{t(lang, 'review.recordTitle')}</p>
+      <p class="help">{t(lang, 'review.recordHelp')}</p>
+      {!demo && <AudioUploader lang={lang} timeZone={timeZone} spots={spots} surfers={surfers} audio={audio} />}
+    </div>
+  </div>
+  {!demo && <ReviewKeys lang={lang} />}
+  {!demo && <ConfirmDialog lang={lang} id="review-confirm" />}
+
+  <aside class="clips" id="clip-list" aria-label={t(lang, 'review.clips')}>
+    <ol data-clip-list>
+      {
+        demo &&
+          demoClips.map((c) => (
+            <li class:list={[{ active: c.active, 'has-capture': c.capture, broken: c.broken, 'to-delete': c.remove }]}>
+              <button type="button" class="clip" aria-current={c.active ? 'true' : undefined}>
+                <span class="thumb demo-thumb" />
+                <span class="meta">
+                  <strong>
+                    {c.time} <span class="len">{c.length}</span>
+                  </strong>
+                  <small>{c.name}</small>
+                </span>
+                {c.tags && (
+                  <span class="clip-tags" aria-hidden="true">
+                    {c.tags.map((s) => (
+                      <span class="dot" style={`--accent: var(--c-${s.color})`} />
+                    ))}
+                  </span>
+                )}
+                {c.kinds && <span class="clip-kinds" aria-hidden="true">{c.kinds}</span>}
+              </button>
+              <button
+                type="button"
+                class="clip-delete"
+                data-action="delete-clip"
+                data-clip-delete
+                data-lock
+                aria-pressed={c.remove ? 'true' : 'false'}
+                title={format(t(lang, c.remove ? 'review.keepClip' : 'review.deleteClip'), { name: c.name })}
+                aria-label={format(t(lang, 'review.deleteClip'), { name: c.name })}
+              >
+                <ToolIcon name="trash" />
+              </button>
+            </li>
+          ))
+      }
+    </ol>
+    <template data-clip-template>
+      <li>
+        <button type="button" class="clip" data-clip-button>
+          <img class="thumb" data-clip-thumb alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" />
+          <span class="meta">
+            <strong><span data-clip-time></span> <span class="len" data-clip-length></span></strong>
+            <small aria-hidden="true" data-clip-name></small>
+          </span>
+          <span class="clip-tags" data-clip-tags aria-hidden="true"></span>
+          <span class="clip-kinds" data-clip-kinds aria-hidden="true"></span>
+          <span class="visually-hidden" data-clip-full></span>
+          <span class="visually-hidden" data-clip-who></span>
+          <span class="visually-hidden" data-clip-note></span>
+        </button>
+        <button type="button" class="clip-delete" data-action="delete-clip" data-clip-delete data-lock aria-pressed="false">
+          <ToolIcon name="trash" />
+        </button>
+      </li>
+    </template>
+    <button
+      type="button"
+      class="btn drawer-pick"
+      data-action="pick"
+      data-label-folder={t(lang, 'review.pickFolder')}
+      data-label-files={t(lang, 'review.pickFiles')}
+    >
+      📁 <span data-pick-label>{t(lang, 'review.pickFolder')}</span>
+    </button>
+    <button type="button" class="btn drawer-replay" data-tour-replay>
+      <span aria-hidden="true">?</span>
+      {t(lang, 'tour.replay')}
+    </button>
+    <div
+      class="list-handle"
+      data-list-handle
+      role="separator"
+      tabindex="0"
+      aria-orientation="vertical"
+      aria-controls="clip-list"
+      aria-valuemin={MIN_W}
+      aria-valuemax={MAX_W}
+      aria-valuenow={DEFAULT_W}
+      aria-label={t(lang, 'review.listWidth')}
+      title={t(lang, 'review.listWidthHint')}
+    >
+      <span class="list-grip"><ToolIcon name="grip" /></span>
+    </div>
+  </aside>
+
+  <div class="rail" role="group" aria-label={t(lang, 'review.tools')}>
+    <div class="tools">
+      <button type="button" class="tool" data-action="tool" data-tool="pen" title={t(lang, 'review.pen')} aria-label={t(lang, 'review.pen')} aria-pressed="false">
+        <ToolIcon name="pen" />
+      </button>
+      <button
+        type="button"
+        class="tool has-menu"
+        data-action="arrow"
+        data-tool="arrow"
+        title={t(lang, 'review.arrowStraight')}
+        aria-label={t(lang, 'review.arrowStraight')}
+        aria-pressed={demo ? 'true' : 'false'}
+        aria-haspopup="menu"
+        aria-expanded="false"
+        aria-controls="arrow-menu"
+      >
+        <ToolIcon name="arrow" />
+      </button>
+      <button type="button" class="tool" data-action="tool" data-tool="circle" title={t(lang, 'review.circle')} aria-label={t(lang, 'review.circle')} aria-pressed="false">
+        <ToolIcon name="circle" />
+      </button>
+      <button type="button" class="tool" data-action="undo" title={t(lang, 'review.undo')} aria-label={t(lang, 'review.undo')}><ToolIcon name="undo" /></button>
+      <button type="button" class="tool" data-action="clear" title={t(lang, 'review.clear')} aria-label={t(lang, 'review.clear')}><ToolIcon name="clear" /></button>
+      <button type="button" class="tool" data-action="pin" title={t(lang, 'review.pin')} aria-label={t(lang, 'review.pin')} aria-pressed="false"><ToolIcon name="pin" /></button>
+      <button type="button" class="tool" data-action="zoom" title={t(lang, 'review.zoom')} aria-label={t(lang, 'review.zoom')} aria-pressed="false"><ToolIcon name="zoom" /></button>
+    </div>
+    <div class="colors">
+      <button
+        type="button"
+        class="swatch"
+        data-action="color"
+        data-color={colors[0].value}
+        data-colors={JSON.stringify(colors)}
+        style={`--swatch: ${colors[0].token}`}
+        title={t(lang, 'review.color')}
+        aria-label={t(lang, 'review.color')}
+      >
+      </button>
+    </div>
+    <div class="snap">
+      <button
+        type="button"
+        class="tool snap-btn"
+        data-action="capture"
+        data-lock
+        title={t(lang, 'review.saveCapture')}
+        aria-label={t(lang, 'review.saveCapture')}
+      >
+        📸
+      </button>
+    </div>
+  </div>
+
+  <div class="arrow-menu" id="arrow-menu" data-arrow-menu role="menu" aria-label={t(lang, 'review.arrow')} hidden>
+    <button type="button" class="menu-item" role="menuitemradio" aria-checked="true" data-action="arrow-kind" data-kind="arrow" data-label={t(lang, 'review.arrowStraight')}>
+      <ToolIcon name="arrow" /><span>{t(lang, 'review.arrowStraightShort')}</span>
+    </button>
+    <button type="button" class="menu-item" role="menuitemradio" aria-checked="false" data-action="arrow-kind" data-kind="freeArrow" data-label={t(lang, 'review.arrowFree')}>
+      <ToolIcon name="freeArrow" /><span>{t(lang, 'review.arrowFreeShort')}</span>
+    </button>
+  </div>
+
+  <div class="viewer" data-viewer>
+    <div class="stage" data-stage style={demo ? '--ar: 1.7778' : undefined}>
+      <div class="frame" data-frame>
+        <video data-video playsinline preload="auto" class:list={{ 'demo-frame': demo }}></video>
+        <canvas data-reverse hidden></canvas>
+        <canvas data-sketch></canvas>
+        <span class="zoom-level" data-zoom-level hidden></span>
+        {
+          demo && (
+            <svg class="demo-drawing" viewBox="0 0 160 90" aria-hidden="true">
+              <path d="M40 30 L74 44 M68 39 L74 44 L66 46" stroke="#ffd400" stroke-width="1.6" fill="none" stroke-linecap="round" />
+              <ellipse cx="88" cy="48" rx="10" ry="13" stroke="#e4261c" stroke-width="1.6" fill="none" />
+            </svg>
+          )
+        }
+      </div>
+    </div>
+
+    <div class="state" data-state="empty">
+      <div class="card prose">
+        <p>{t(lang, 'review.empty')}</p>
+        <p class="warn-text" data-empty-note hidden></p>
+        <button
+          type="button"
+          class="btn primary"
+          data-action="pick"
+          data-label-folder={t(lang, 'review.pickFolder')}
+          data-label-files={t(lang, 'review.pickFiles')}
+        >
+          📁 <span data-pick-label>{t(lang, 'review.pickFolder')}</span>
+        </button>
+      </div>
+    </div>
+    <div class="state loading" data-state="loading" role="status">
+      <span class="spinner" aria-hidden="true"></span>
+      <span>{t(lang, 'review.loading')}</span>
+    </div>
+    <div class="state" data-state="error">
+      <div class="card prose">
+        <p>{t(lang, 'review.unplayable')}</p>
+        <button type="button" class="btn primary" data-action="next-clip" data-next-clip>{t(lang, 'review.nextClip')}</button>
+      </div>
+    </div>
+
+    <p class="visually-hidden" role="status" data-announce></p>
+    <div class="toasts" role="status" aria-live="polite">
+      <div class="notice warn" data-restored hidden>
+        <span data-restored-text></span>
+        <button type="button" class="dismiss" data-action="dismiss" aria-label={t(lang, 'review.dismiss')} title={t(lang, 'review.dismiss')}>✕</button>
+      </div>
+      <div class="notice" data-message-box hidden={!demo}>
+        <span data-message>{demo ? format(t(lang, 'review.captureTagged'), { n: 3, names: surfers[0]?.name ?? '' }) : ''}</span>
+        <button type="button" class="btn small" data-action="retry" hidden>{t(lang, 'review.retry')}</button>
+        <button type="button" class="dismiss" data-action="dismiss" aria-label={t(lang, 'review.dismiss')} title={t(lang, 'review.dismiss')}>✕</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="transport">
+    <div class="t-step">
+      <button type="button" class="btn small" data-action="prev-frame" title={t(lang, 'review.prevFrame')} aria-label={t(lang, 'review.prevFrame')}>|◀</button>
+      <button type="button" class="btn small play" data-action="play" title={t(lang, 'review.play')} aria-label={t(lang, 'review.play')}>
+        <span class="when-paused">▶</span><span class="when-playing">❚❚</span>
+      </button>
+      <button type="button" class="btn small" data-action="next-frame" title={t(lang, 'review.nextFrame')} aria-label={t(lang, 'review.nextFrame')}>▶|</button>
+    </div>
+    <div class="t-seek">
+      <input type="range" class="seek" min="0" max={demo ? '31' : '0'} step="any" value={demo ? '13.4' : '0'} style={demo ? '--played: 43%' : undefined} data-seek aria-label={t(lang, 'review.timeline')} />
+      <span class="readout"><span data-pos>{demo ? '0:13.40' : ''}</span><span class="wave"> · <span data-wave>{demo ? '10:42:18' : ''}</span></span></span>
+    </div>
+    <div class="t-opts">
+      <span class="pop-anchor">
+        <button
+          type="button"
+          class="btn small speed"
+          data-action="speed"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-controls="speed-menu"
+          title={t(lang, 'review.speed')}
+        >
+          <span class="visually-hidden">{t(lang, 'review.speed')}</span><span data-rate-label>{demo ? '0.5×' : '1×'}</span><span
+            class="caret"
+            aria-hidden="true">▾</span
+          >
+        </button>
+        <span class="pop speed-menu" id="speed-menu" role="menu" aria-label={t(lang, 'review.speed')} data-speed-menu hidden>
+          {
+            speeds.map((r) => (
+              <button
+                type="button"
+                class="menu-item"
+                role="menuitemradio"
+                data-action="rate"
+                data-rate={r}
+                aria-checked={(demo ? r === 0.5 : r === 1) ? 'true' : 'false'}
+              >
+                <span>{r}×</span>
+              </button>
+            ))
+          }
+        </span>
+      </span>
+      <span class="pop-anchor">
+        <button
+          type="button"
+          class="btn small volume"
+          data-action="volume"
+          aria-expanded="false"
+          aria-controls="volume-pop"
+          title={t(lang, 'review.volume')}
+          aria-label={t(lang, 'review.volume')}
+          data-label-volume={t(lang, 'review.volume')}
+          data-label-mute={t(lang, 'review.mute')}
+          data-label-unmute={t(lang, 'review.unmute')}
+        >
+          <ToolIcon name="volume" />
+        </button>
+        <span class="pop volume-pop" id="volume-pop" data-volume-pop hidden>
+          <input
+            type="range"
+            class="vol"
+            min="0"
+            max="1"
+            step="0.05"
+            value="1"
+            style="--played: 100%"
+            aria-label={t(lang, 'review.volume')}
+            aria-orientation="vertical"
+            data-volume
+          />
+        </span>
+      </span>
+      <button
+        type="button"
+        class="btn small"
+        data-action="fullscreen"
+        title={t(lang, 'review.fullscreen')}
+        aria-label={t(lang, 'review.fullscreen')}
+        aria-pressed="false"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="tagger" data-tagger>
+    <button
+      type="button"
+      class="tag-pill"
+      data-action="toggle-tags"
+      aria-expanded={demo && !demoPending ? 'true' : 'false'}
+      aria-controls="tag-pop"
+      title={t(lang, 'review.tags')}
+    >
+      <span class="visually-hidden">{t(lang, 'review.tags')}:</span>
+      <span aria-hidden="true">👥</span>
+      <span class="pill-dots" data-pill-dots aria-hidden="true">
+        {demo && surfers[0] && <span class="dot" style={`--accent: var(--c-${surfers[0].color})`} />}
+      </span>
+      <span class="pill-label" data-pill-label>{demo ? (surfers[0]?.name ?? '') : t(lang, 'review.whoSurfs')}</span>
+      <span class="chev" aria-hidden="true">▾</span>
+    </button>
+    <div class="tag-pop" id="tag-pop" data-tag-pop role="group" aria-label={t(lang, 'review.tags')}>
+      <p class="pop-title" id="who-title">{t(lang, 'review.whoSurfs')}</p>
+      <div class="surfers" role="group" aria-labelledby="who-title">
+        {
+          surfers.map((s, i) => (
+            <label class="pick" style={`--accent: var(--c-${s.color})`}>
+              <input type="checkbox" class="visually-hidden" value={s.id} data-surfer data-lock checked={demo && i === 0} />
+              <Avatar id={s.id} name="" size="sm" />
+              <span class="pick-name">{s.name}</span>
+            </label>
+          ))
+        }
+      </div>
+      <p class="pop-title kinds-title" id="kind-title">{t(lang, 'review.clipIs')}</p>
+      <div class="kinds" role="group" aria-labelledby="kind-title">
+        {
+          kinds.map((k) => (
+            <label class:list={['pick', 'kind', `kind-${k.id}`]}>
+              <input type="checkbox" class="visually-hidden" value={k.id} data-kind data-lock />
+              <span aria-hidden="true">{k.icon}</span>
+              <span class="pick-name">{k.label}</span>
+            </label>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+
+  <section class="outbox" id="outbox" data-outbox-panel aria-labelledby="outbox-title">
+    <div class="outbox-head">
+      <h2 id="outbox-title">{t(lang, 'review.pending')}</h2>
+      <button type="button" class="dismiss" data-action="toggle-outbox" aria-label={t(lang, 'review.dismiss')} title={t(lang, 'review.dismiss')}>
+        ✕
+      </button>
+    </div>
+    <div class="outbox-body">
+      <div class="filters" role="group" aria-label={t(lang, 'review.filter')}>
+        <button type="button" class="filter" data-action="filter" data-filter="all" aria-pressed="true">
+          <span class="filter-text">{t(lang, 'review.filterAll')}</span>
+        </button>
+        {
+          surfers.map((s) => (
+            <button
+              type="button"
+              class="filter"
+              data-action="filter"
+              data-filter={s.id}
+              aria-pressed="false"
+              title={s.name}
+              aria-label={s.name}
+              style={`--accent: var(--c-${s.color})`}
+            >
+              <Avatar id={s.id} name="" size="sm" />
+            </button>
+          ))
+        }
+        {
+          kinds.map((k) => (
+            <button type="button" class="filter" data-action="filter" data-filter={k.id} aria-pressed="false" title={k.label} aria-label={k.label}>
+              <span class="filter-text" aria-hidden="true">{k.icon}</span>
+            </button>
+          ))
+        }
+      </div>
+      <p class="help none" data-none hidden>{t(lang, 'review.noneFiltered')}</p>
+      <div class="outbox-part">
+        <h3><span aria-hidden="true">📷</span> {t(lang, 'review.capturesTitle')} <b class="count" data-count-captures>{demo ? 3 : 0}</b></h3>
+        <div class="shots" data-shots>
+          {
+            demo &&
+              [1, 2, 3].map((n) => (
+                <figure class="shot">
+                  <span class="shot-open">
+                    <span class="demo-thumb" />
+                  </span>
+                  {n < 3 && surfers[0] && (
+                    <span class="shot-tags" aria-hidden="true">
+                      <span class="dot" style={`--accent: var(--c-${surfers[0].color})`} />
+                    </span>
+                  )}
+                  <button type="button" class="shot-remove">✕</button>
+                </figure>
+              ))
+          }
+        </div>
+      </div>
+      <div class="outbox-part">
+        <h3><span aria-hidden="true">🏷</span> {t(lang, 'review.taggedTitle')} <b class="count" data-count-tagged>{demo ? 3 : 0}</b></h3>
+        <ul class="tagged" data-tagged>
+          {
+            demo &&
+              demoClips
+                .filter((c) => (c.tags || c.kinds) && !c.remove)
+                .map((c) => (
+                  <li>
+                    <strong>{c.time}</strong>
+                    <span class="tagged-who">{c.tags ? c.tags.map((s) => s.name).join(', ') : t(lang, 'review.kindLandscape')}</span>
+                    <span class="tagged-marks" aria-hidden="true">
+                      {c.tags?.map((s) => <span class="dot" style={`--accent: var(--c-${s.color})`} />)}
+                      {c.kinds}
+                    </span>
+                  </li>
+                ))
+          }
+        </ul>
+      </div>
+      <div class="outbox-part deletes" data-deletes hidden={!demo}>
+        <h3><span aria-hidden="true">🗑</span> {t(lang, 'review.deleteTitle')} <b class="count" data-count-deletes>{demo ? 1 : 0}</b></h3>
+        <p class="delete-warn" data-delete-warn>{t(lang, 'review.deleteWarn')}</p>
+        <p class="delete-warn" data-delete-cant hidden>{t(lang, 'review.deleteCant')}</p>
+        <ul class="delete-list" data-delete-list>
+          {
+            demo && (
+              <li>
+                <span class="del-name"><strong>11:06</strong> C0236.MP4</span>
+                <button type="button" class="btn small">{t(lang, 'review.keep')}</button>
+              </li>
+            )
+          }
+        </ul>
+      </div>
+      <div class="outbox-part" data-uploaded-part hidden={!demo}>
+        <h3><span aria-hidden="true">✓</span> {t(lang, 'review.uploadedTitle')} <b class="count" data-count-uploaded>{demo ? 2 : 0}</b></h3>
+        <div class="shots" data-uploaded-shots>
+          {
+            demo &&
+              [1, 2].map(() => (
+                <figure class="shot">
+                  <span class="shot-open">
+                    <span class="demo-thumb" />
+                  </span>
+                  {surfers[1] && (
+                    <span class="shot-tags" aria-hidden="true">
+                      <span class="dot" style={`--accent: var(--c-${surfers[1].color})`} />
+                    </span>
+                  )}
+                  <span class="shot-done" role="img" aria-label={t(lang, 'review.uploadedMark')} title={t(lang, 'review.uploadedMark')}>
+                    ✓
+                  </span>
+                </figure>
+              ))
+          }
+        </div>
+      </div>
+    </div>
+    {
+      audio && (
+        <div class="outbox-foot">
+          <button type="button" class="btn primary" data-action="finish" data-lock>
+            <span aria-hidden="true">⬆</span> <span data-upload-label>{demo ? t(lang, 'review.uploadAndDeleteOne') : t(lang, 'review.upload')}</span>
+          </button>
+        </div>
+      )
+    }
+  </section>
+  {!demo && <TourOverlay lang={lang} />}
+</section>
+
+<script>
+  import { init } from '../lib/review/page';
+  document.querySelectorAll<HTMLElement>('[data-review]').forEach(init);
+</script>
+
+<style>
+  /* Phone portrait is the base; the laptop and the phone on its side are the two media blocks at the end. */
+  .review {
+    --list-w: 15rem;
+    --hit: 44px;
+    position: relative;
+    height: 100%;
+    min-height: 0;
+    max-width: 1800px;
+    margin-inline: auto;
+    padding: var(--s-2);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: 'bar' 'viewer' 'tag' 'rail' 'transport';
+    gap: var(--s-2);
+    overflow: hidden;
+    /* Dragging to draw must not select text. */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  /* Until the coach signs in, the login covers the screen and the rest keeps its place, unseen. */
+  .gate {
+    display: none;
+    grid-area: 1 / 1 / -1 / -1;
+    z-index: 3;
+    place-items: center;
+    padding: var(--s-4);
+  }
+  .review[data-signed-in='false'] > .gate {
+    display: grid;
+  }
+  .review[data-signed-in='false'] > :not(.gate) {
+    visibility: hidden;
+  }
+
+  .review input,
+  .review select,
+  .record-pop {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  /* Top bar: one compact row. */
+  .bar {
+    grid-area: bar;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-width: 0;
+  }
+  .bar > .btn {
+    flex: none;
+    min-height: var(--hit);
+    min-width: var(--hit);
+    padding-block: var(--s-1);
+    padding-inline: var(--s-3);
+  }
+  .bar > .reopen {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .spacer {
+    flex: 1;
+  }
+  /* Narrow screens: the date box shrinks instead of covering the buttons next to it. */
+  .field {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    font: 13px var(--font-head);
+    flex: 0 1 10rem;
+    min-width: 0;
+  }
+  select,
+  input[type='date'] {
+    font: 16px var(--font-body);
+    min-height: var(--hit);
+    width: 100%;
+    min-width: 0;
+    max-width: 10rem;
+    padding: var(--s-1) var(--s-2);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--c-white);
+  }
+  /* Locked while an analysis is open: still readable (not faded), with a padlock; a tap says why. */
+  select:disabled,
+  input[type='date']:disabled {
+    opacity: 1;
+    color: var(--c-ink);
+    background: var(--c-paper);
+    pointer-events: none;
+    /* No chevron on a box that cannot open: the padlock takes its place. */
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 30px;
+  }
+  .field {
+    position: relative;
+  }
+  .field[data-locked] {
+    cursor: not-allowed;
+  }
+  .lock {
+    position: absolute;
+    right: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 16px;
+    line-height: 1;
+    pointer-events: none;
+  }
+  /* The focus ring is ink on the orange page and on paper (sky only reaches 1.3:1 on orange). */
+  .review :global(:focus-visible),
+  .pick:has(input:focus-visible),
+  label.btn:focus-within {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
+  }
+  /* Tighter on the chips, whose row clips what sticks out of it. */
+  .pick:has(input:focus-visible) {
+    outline-offset: 2px;
+  }
+  .btn .label,
+  .rec-label {
+    display: none;
+  }
+  /* The session label stays for screen readers when the bar has no room for it. */
+  .field-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .icon {
+    width: 1.25em;
+    height: 1.25em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vertical-align: -0.2em;
+  }
+  [data-has-clips='false'] [data-action='toggle-list'] {
+    display: none;
+  }
+  /* With clips loaded, the drawer has the folder button: the bar needs the room. */
+  [data-has-clips='true'] .bar > .bar-pick {
+    display: none;
+  }
+  .drawer-pick {
+    flex: none;
+    margin-top: var(--s-2);
+    min-height: var(--hit);
+  }
+  .drawer-replay {
+    display: none;
+    flex: none;
+    margin-top: var(--s-2);
+    min-height: var(--hit);
+  }
+  @media (max-width: 479px) {
+    [data-has-clips='true'] .bar > .tour-replay,
+    [data-has-clips='true'] .bar > .keys-open {
+      display: none;
+    }
+    [data-has-clips='true'] .drawer-replay {
+      display: inline-flex;
+    }
+  }
+  /* One card at a time: while the tour's welcome is open, the empty-state card waits under it. */
+  [data-tour-step='welcome'] [data-state='empty'] .card {
+    visibility: hidden;
+  }
+  .finish-short {
+    font: 14px var(--font-strong);
+  }
+  .finish-long {
+    display: none;
+  }
+  [data-uploading='true'] [data-action='finish']:disabled {
+    opacity: 1;
+    cursor: progress;
+  }
+
+  /* Audio recording: a button in the bar with a popover; the uploader inside stays mounted. */
+  .rec-dot {
+    display: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--c-red);
+    animation: blink 1.2s steps(2) infinite;
+  }
+  [data-recording='true'] .rec-dot {
+    display: inline-block;
+  }
+  [data-recording='true'] .rec-label {
+    color: var(--c-red);
+  }
+  .rec-toggle[aria-expanded='true'] {
+    background: var(--c-yellow);
+  }
+  @keyframes blink {
+    50% {
+      opacity: 0.2;
+    }
+  }
+  .help {
+    font-size: 14px;
+    color: var(--c-muted);
+  }
+  .record-title {
+    margin: 0 0 var(--s-1);
+    font: 14px var(--font-head);
+  }
+  .record-pop {
+    display: none;
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + var(--s-2));
+    right: 0;
+    width: min(28rem, 100%);
+    max-height: calc(100dvh - 8rem);
+    overflow: auto;
+    padding: var(--s-3);
+    background: var(--c-paper);
+    border: var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  [data-record='open'] .record-pop {
+    display: block;
+  }
+  .record-pop .help {
+    margin-top: 0;
+  }
+  .record-pop :global(.uploader) {
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    background: none;
+  }
+
+  /* Clips: a drawer over the picture (opened with the list button). */
+  .clips {
+    grid-area: viewer;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    min-height: 0;
+    width: min(20rem, 88%);
+    padding: var(--s-2);
+    background: var(--c-paper);
+    border: var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  [data-list='open'][data-has-clips='true'] .clips {
+    display: flex;
+  }
+  /* The width handle only exists next to the laptop's list column. */
+  .list-handle {
+    display: none;
+  }
+  .clips ol {
+    list-style: none;
+    margin: 0;
+    padding: var(--s-2) 6px 6px 2px;
+    display: grid;
+    gap: var(--s-2);
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
+  }
+  .clips li {
+    position: relative;
+  }
+  .clip {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    width: 100%;
+    min-height: var(--hit);
+    padding: var(--s-1) var(--s-2);
+    background: var(--c-white);
+    border: var(--border);
+    border-radius: var(--radius);
+    color: var(--c-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .clip:hover,
+  .clip:focus-visible {
+    box-shadow: var(--shadow);
+  }
+  li.active .clip {
+    background: var(--c-yellow);
+  }
+  /* Marks the clip to delete when the review is uploaded: a round button on the corner of the thumbnail.
+     With a mouse it shows on the row's hover, on the open clip, on focus and once marked; without one, always. */
+  .clip-delete {
+    position: absolute;
+    top: -7px;
+    left: 1px;
+    z-index: 1;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--c-ink);
+    border-radius: 50%;
+    background: var(--c-white);
+    color: var(--c-ink);
+    box-shadow: 2px 2px 0 var(--c-ink);
+    cursor: pointer;
+  }
+  /* A 40 px target around the 26 px circle, except upwards: it would reach into the row above. */
+  .clip-delete::before {
+    content: '';
+    position: absolute;
+    inset: 0 -7px -7px;
+    border-radius: 50%;
+  }
+  .clip-delete :global(.tool-icon) {
+    width: 14px;
+    height: 14px;
+    stroke-width: 2.6;
+  }
+  @media (hover: hover) {
+    .clip-delete {
+      opacity: 0;
+    }
+    .clips li:hover .clip-delete,
+    .clips li.active .clip-delete,
+    .clip-delete:focus-visible,
+    .clip-delete[aria-pressed='true'] {
+      opacity: 1;
+    }
+  }
+  /* Marked: red with a white icon. */
+  .clip-delete[aria-pressed='true'] {
+    background: var(--c-red);
+    color: var(--c-white);
+  }
+  /* Locked during an upload: faded where it shows, still hidden on the rows a mouse is not over. */
+  .clips li .clip-delete:disabled {
+    cursor: default;
+  }
+  @media (hover: none) {
+    .clips li .clip-delete:disabled {
+      opacity: 0.3;
+    }
+  }
+  @media (hover: hover) {
+    .clips li:is(:hover, .active) .clip-delete:disabled,
+    .clips li .clip-delete[aria-pressed='true']:disabled {
+      opacity: 0.3;
+    }
+  }
+  /* A clip that does not play: no fading (it must stay readable), a struck name and a red mark. */
+  li.broken .clip {
+    color: var(--c-muted);
+  }
+  li.broken .clip small {
+    text-decoration: line-through;
+  }
+  /* A mark on the corner of the thumbnail: a capture was taken here, or the clip does not play. */
+  .clip {
+    position: relative;
+  }
+  li.broken .clip::after,
+  li.has-capture .clip::after {
+    content: '';
+    position: absolute;
+    top: 5px;
+    left: 57px;
+    width: 14px;
+    height: 14px;
+    box-sizing: border-box;
+    border: 2px solid var(--c-white);
+    border-radius: 50%;
+    background: var(--c-red);
+    color: var(--c-white);
+    font-size: 8px;
+    line-height: 10px;
+    text-align: center;
+  }
+  li.broken .clip::after {
+    content: '✕';
+    content: '✕' / '';
+  }
+  .len {
+    font-weight: 400;
+    color: var(--c-muted);
+  }
+  .thumb {
+    width: 64px;
+    height: 36px;
+    flex: none;
+    object-fit: cover;
+    border-radius: 4px;
+    background: var(--c-ink);
+  }
+  .meta {
+    display: grid;
+    line-height: 1.2;
+    min-width: 0;
+  }
+  /* Who surfs in the clip: the chips picked on it, remembered while the review lasts. */
+  .clip-tags {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    max-width: 42px;
+    margin-left: auto;
+    justify-content: flex-end;
+  }
+  .clip-tags:empty {
+    display: none;
+  }
+  /* Landscape, extras or to delete: an icon after the dots. */
+  .clip-kinds {
+    flex: none;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .clip-kinds:empty {
+    display: none;
+  }
+  .clip-tags:empty + .clip-kinds {
+    margin-left: auto;
+  }
+  /* Marked to delete: it stays in the list until the upload deletes it, struck and faded. */
+  li.to-delete .clip {
+    background: var(--c-paper);
+    border-style: dashed;
+    color: var(--c-muted);
+  }
+  li.to-delete .clip :is(strong, small) {
+    text-decoration: line-through;
+  }
+  li.to-delete :is(.thumb, .demo-thumb) {
+    opacity: 0.4;
+  }
+  .meta small {
+    color: var(--c-muted);
+    font-size: 12px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Drawing tools and colours: a rail outside the picture. */
+  .rail {
+    grid-area: rail;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-1);
+    padding: var(--s-1);
+    background: var(--c-paper);
+    border: var(--border);
+    border-radius: var(--radius);
+    min-height: 0;
+  }
+  .tools,
+  .colors,
+  .snap {
+    display: contents;
+  }
+  .snap-btn {
+    background: var(--c-yellow);
+    box-shadow: 3px 3px 0 var(--c-ink);
+  }
+  .tool,
+  .swatch {
+    flex: 1 1 0;
+    min-width: 0;
+    height: var(--hit);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    background: var(--c-white);
+    border: 2px solid var(--c-ink);
+    border-radius: 6px;
+  }
+  .tool {
+    padding: 0;
+    font-size: 20px;
+  }
+  .tool[aria-pressed='true'] {
+    background: var(--c-yellow);
+  }
+  /* The arrow button opens a menu: a small ink corner says so. */
+  .tool.has-menu {
+    position: relative;
+  }
+  .tool.has-menu::after {
+    content: '';
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 7px;
+    height: 7px;
+    background: var(--c-ink);
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  }
+  /* Straight or free arrow. Outside the rail (which scrolls on a laptop); page.ts places it next to the button. */
+  .arrow-menu {
+    position: absolute;
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    min-width: 11rem;
+    padding: var(--s-1);
+    background: var(--c-paper);
+    border: var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .arrow-menu[hidden] {
+    display: none;
+  }
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    min-height: var(--hit);
+    padding: 0 var(--s-3);
+    font: 14px/1 var(--font-head);
+    color: var(--c-ink);
+    text-align: left;
+    background: var(--c-white);
+    border: 2px solid var(--c-ink);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .menu-item span {
+    flex: 1;
+  }
+  .menu-item[aria-checked='true'] {
+    background: var(--c-yellow);
+  }
+  .menu-item[aria-checked='true']::after {
+    content: '✓';
+  }
+  /* One button for the colour: it shows the colour in use and each tap goes to the next. */
+  .swatch {
+    padding: 0;
+  }
+  .swatch::before {
+    content: '';
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid var(--c-ink);
+    background: var(--swatch);
+  }
+
+  /* The picture. It fills its cell; the frame inside has the clip's own proportions. */
+  .viewer {
+    grid-area: viewer;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    background: var(--c-ink);
+    border: var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .viewer[data-dragging] {
+    outline: 4px dashed var(--c-yellow);
+    outline-offset: -10px;
+  }
+  .stage {
+    position: absolute;
+    inset: 0;
+    container-type: size;
+    display: grid;
+    place-items: center;
+  }
+  .frame {
+    position: relative;
+    width: min(100cqw, calc(100cqh * var(--ar, 1.7778)));
+    height: min(100cqh, calc(100cqw / var(--ar, 1.7778)));
+    overflow: hidden;
+  }
+  [data-view='empty'] .frame,
+  [data-view='error'] .frame {
+    visibility: hidden;
+  }
+  video,
+  canvas,
+  .demo-drawing {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  video,
+  [data-reverse] {
+    object-fit: contain;
+    /* The page takes every drag and both fingers: a sideways drag goes through the clip, two fingers zoom. */
+    touch-action: none;
+    /* The zoom (zoom-page.ts): the part of the frame in view fills the picture. The drawing canvas does not move. */
+    transform-origin: 0 0;
+    transform: scale(var(--zs, 1)) translate(calc(var(--zx, 0) * -100%), calc(var(--zy, 0) * -100%));
+  }
+  [data-view='ready']:not([data-playing='true']) video,
+  [data-scrubbing] .stage {
+    cursor: ew-resize;
+  }
+  /* Zoomed, a drag moves the picture instead of going through the clip. */
+  [data-zoomed][data-view='ready'] video {
+    cursor: grab;
+  }
+  [data-panning] .stage,
+  [data-panning] video {
+    cursor: grabbing;
+  }
+  /* The scale while zoomed, over the picture's top right corner. */
+  .zoom-level {
+    position: absolute;
+    top: var(--s-2);
+    right: var(--s-2);
+    padding: 2px var(--s-2);
+    background: var(--c-ink);
+    color: var(--c-paper);
+    border-radius: 6px;
+    font: 700 0.85rem/1.4 var(--font-body);
+    pointer-events: none;
+  }
+  .zoom-level[hidden] {
+    display: none;
+  }
+  canvas {
+    touch-action: none;
+    cursor: crosshair;
+  }
+  [data-tool=''] canvas {
+    pointer-events: none;
+  }
+  /* Slow motion backwards draws its frames here, over the video; the pointer goes to the page as on the video. */
+  [data-reverse] {
+    pointer-events: none;
+  }
+
+  /* States live inside the picture area, which never goes away. */
+  .state {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: none;
+    place-items: center;
+    padding: var(--s-4);
+  }
+  [data-view='empty'] [data-state='empty'],
+  [data-view='error'] [data-state='error'] {
+    display: grid;
+  }
+  [data-view='loading'] [data-state='loading'] {
+    display: flex;
+  }
+  .card {
+    max-width: 26rem;
+    text-align: center;
+    display: grid;
+    gap: var(--s-3);
+    justify-items: center;
+  }
+  .card p {
+    margin: 0;
+  }
+  .warn-text {
+    font-weight: 700;
+    color: var(--c-ink);
+  }
+  .warn-text::before {
+    content: '⚠ ';
+    content: '⚠ ' / '';
+    color: var(--c-red);
+  }
+  .state.loading {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s-3);
+    color: var(--c-white);
+    font: 14px var(--font-head);
+    background: color-mix(in srgb, var(--c-ink) 55%, transparent);
+  }
+  .spinner {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 5px solid var(--c-white);
+    border-top-color: var(--c-yellow);
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  /* Messages float over the top of the picture, so nothing ever moves. */
+  .toasts {
+    position: absolute;
+    z-index: 5;
+    top: var(--s-2);
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(32rem, calc(100% - 2 * var(--s-2)));
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-2);
+    pointer-events: none;
+  }
+  .toasts .notice {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    margin: 0;
+    padding: var(--s-2) var(--s-3);
+    font-size: 15px;
+    pointer-events: auto;
+  }
+  .toasts .notice > span {
+    flex: 1;
+  }
+  .dismiss {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    background: none;
+    font-size: 16px;
+    cursor: pointer;
+  }
+
+  /* While loading, or with nothing to play, the controls are there but off. */
+  [data-view='empty'] :is(.rail, .transport, .tagger),
+  [data-view='loading'] :is(.rail, .transport, .tagger),
+  [data-view='error'] :is(.rail, .transport, .tagger) {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  /* Transport: the timeline gets a full row of its own on a phone. */
+  .transport {
+    grid-area: transport;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas: 'seek seek' 'step opts';
+    align-items: center;
+    gap: var(--s-1) var(--s-2);
+    min-width: 0;
+  }
+  .t-step {
+    grid-area: step;
+  }
+  .t-seek {
+    grid-area: seek;
+  }
+  .t-opts {
+    grid-area: opts;
+    justify-self: end;
+  }
+  .t-step,
+  .t-opts {
+    display: flex;
+    align-items: center;
+    /* Wide enough that a button's shadow, even lifted on hover, never touches the next one. */
+    gap: var(--s-3);
+  }
+  .t-seek {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    min-width: 0;
+  }
+  .when-playing,
+  [data-playing='true'] .when-paused {
+    display: none;
+  }
+  [data-playing='true'] .when-playing {
+    display: inline;
+  }
+  /* A track with the played part filled and a knob, on the orange page, all of it at the touch size. */
+  .seek {
+    --track: 12px;
+    --knob: 28px;
+    flex: 1;
+    min-width: 0;
+    height: var(--hit);
+    margin: 0;
+    background: none;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+  }
+  .seek::-webkit-slider-runnable-track {
+    height: var(--track);
+    box-sizing: border-box;
+    border: 2px solid var(--c-ink);
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--c-red) var(--played, 0%), var(--c-white) var(--played, 0%));
+  }
+  .seek::-moz-range-track {
+    height: var(--track);
+    box-sizing: border-box;
+    border: 2px solid var(--c-ink);
+    border-radius: 999px;
+    background: linear-gradient(to right, var(--c-red) var(--played, 0%), var(--c-white) var(--played, 0%));
+  }
+  .seek::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: var(--knob);
+    height: var(--knob);
+    box-sizing: border-box;
+    margin-top: calc((var(--track) - var(--knob)) / 2);
+    border: 3px solid var(--c-ink);
+    border-radius: 50%;
+    background: var(--c-yellow);
+  }
+  .seek::-moz-range-thumb {
+    width: var(--knob);
+    height: var(--knob);
+    box-sizing: border-box;
+    border: 3px solid var(--c-ink);
+    border-radius: 50%;
+    background: var(--c-yellow);
+  }
+  .seek:focus-visible {
+    border-radius: 999px;
+  }
+  /* The speed menu and the volume slider open above their button, over the picture. */
+  .pop-anchor {
+    position: relative;
+    display: inline-flex;
+  }
+  .pop {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--s-2));
+    z-index: 25;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-1);
+    padding: var(--s-1);
+    background: var(--c-paper);
+    border: var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  .pop[hidden] {
+    display: none;
+  }
+  .speed-menu {
+    min-width: 7rem;
+  }
+  .speed .caret {
+    margin-left: var(--s-1);
+    font-size: 11px;
+  }
+  .speed[aria-expanded='true'],
+  [data-muted='true'] .volume {
+    background: var(--c-yellow);
+  }
+  .volume-pop {
+    align-items: center;
+    padding: var(--s-2) var(--s-1);
+  }
+  /* The volume: the timeline's track and knob, smaller and standing up. Muted, it keeps its level, dimmed. */
+  .vol {
+    width: var(--hit);
+    height: 7rem;
+    margin: 0;
+    background: none;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    writing-mode: vertical-lr;
+    direction: rtl;
+  }
+  .vol::-webkit-slider-runnable-track {
+    width: 10px;
+    box-sizing: border-box;
+    border: 2px solid var(--c-ink);
+    border-radius: 999px;
+    background: linear-gradient(to top, var(--c-red) var(--played, 0%), var(--c-white) var(--played, 0%));
+  }
+  .vol::-moz-range-track {
+    width: 10px;
+    box-sizing: border-box;
+    border: 2px solid var(--c-ink);
+    border-radius: 999px;
+    background: linear-gradient(to top, var(--c-red) var(--played, 0%), var(--c-white) var(--played, 0%));
+  }
+  .vol::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    box-sizing: border-box;
+    margin-left: -5px;
+    border: 3px solid var(--c-ink);
+    border-radius: 50%;
+    background: var(--c-yellow);
+  }
+  .vol::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    box-sizing: border-box;
+    border: 3px solid var(--c-ink);
+    border-radius: 50%;
+    background: var(--c-yellow);
+  }
+  [data-muted='true'] .vol {
+    opacity: 0.4;
+  }
+  /* Held down they play slow motion: no text selection, scrolling or long-press menu on a phone. */
+  [data-action='prev-frame'],
+  [data-action='next-frame'] {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .readout {
+    font: 14px var(--font-strong);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Each surfer is a colour: a dot on the pill, in the clip list, the panel and each capture. */
+  .review :global(.dot) {
+    flex: none;
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
+    border: 2px solid var(--c-ink);
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  /* Clip tags: on a portrait phone a row between the picture and the tools; elsewhere over the picture's corner. */
+  .tagger {
+    grid-area: tag;
+    position: relative;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-1);
+    max-width: 100%;
+    min-height: var(--hit);
+    padding: var(--s-1) var(--s-3) var(--s-1) var(--s-2);
+    background: var(--c-paper);
+    color: var(--c-ink);
+    border: var(--border);
+    border-radius: 999px;
+    box-shadow: var(--shadow);
+    font: 13px var(--font-strong);
+    cursor: pointer;
+  }
+  .pill-dots {
+    flex: none;
+    display: flex;
+    gap: 3px;
+  }
+  .pill-dots:empty {
+    display: none;
+  }
+  .pill-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chev {
+    flex: none;
+    transition: transform 0.15s;
+  }
+  [data-tags='open'] .tag-pill .chev {
+    transform: rotate(180deg);
+  }
+  /* Opens upwards on a portrait phone (over the picture), downwards elsewhere. */
+  .tag-pop {
+    display: none;
+    position: absolute;
+    z-index: 6;
+    left: 0;
+    bottom: calc(100% + var(--s-2));
+    width: min(24rem, calc(100vw - 2 * var(--s-2)));
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: var(--s-3);
+    background: var(--c-paper);
+    border: var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  [data-tags='open'] .tag-pop {
+    display: block;
+  }
+  .pop-title {
+    margin: 0 0 var(--s-2);
+    font: 13px var(--font-head);
+  }
+  .kinds-title {
+    margin-top: var(--s-3);
+    padding-top: var(--s-2);
+    border-top: 2px solid var(--c-ink);
+  }
+  .surfers,
+  .kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
+  .pick {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-1);
+    padding: 2px var(--s-2) 2px 2px;
+    border: 2px solid var(--c-ink);
+    border-radius: 999px;
+    background: var(--c-white);
+    cursor: pointer;
+    font: 13px var(--font-strong);
+  }
+  .pick :global(.avatar) {
+    width: 36px;
+    height: 36px;
+  }
+  .pick:has(input:disabled) {
+    opacity: 0.5;
+  }
+  .pick:has(input:checked) {
+    background: var(--accent);
+  }
+  .pick.kind {
+    min-height: 40px;
+    padding: var(--s-1) var(--s-3);
+  }
+  .kind:has(input:checked) {
+    background: var(--c-yellow);
+  }
+
+  /* What waits to be uploaded: the whole screen on a phone, a panel on the right elsewhere. */
+  .outbox {
+    display: none;
+    position: absolute;
+    z-index: 25;
+    inset: var(--s-2);
+    flex-direction: column;
+    background: var(--c-paper);
+    border: var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+  [data-outbox='open'] .outbox {
+    display: flex;
+  }
+  .outbox-head {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: var(--s-1) var(--s-1) var(--s-1) var(--s-3);
+    border-bottom: var(--border);
+  }
+  .outbox-head h2 {
+    flex: 1;
+    margin: 0;
+    font: 16px var(--font-head);
+  }
+  .outbox-head .dismiss {
+    width: var(--hit);
+    height: var(--hit);
+  }
+  .outbox-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: var(--s-3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-4);
+  }
+  .outbox-part h3 {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    margin: 0 0 var(--s-2);
+    font: 13px var(--font-head);
+  }
+  .outbox-foot {
+    padding: var(--s-3);
+    border-top: var(--border);
+  }
+  .outbox-foot .btn {
+    width: 100%;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1);
+  }
+  .filter {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 2px;
+    border: 2px solid var(--c-ink);
+    border-radius: 999px;
+    background: var(--c-white);
+    color: var(--c-ink);
+    font: 13px var(--font-strong);
+    cursor: pointer;
+  }
+  .filter :global(.avatar) {
+    width: 32px;
+    height: 32px;
+  }
+  .filter-text {
+    padding: 0 var(--s-2);
+  }
+  .filter[aria-pressed='true'] {
+    background: var(--accent, var(--c-yellow));
+  }
+  .none {
+    margin: 0;
+  }
+  .tagged,
+  .delete-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: var(--s-1);
+  }
+  /* The rows are built by the page script, so they need :global to get these styles. */
+  .tagged :global(li) {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    padding: var(--s-1) var(--s-2);
+    background: var(--c-white);
+    border: 2px solid var(--c-ink);
+    border-radius: 6px;
+    font-size: 14px;
+  }
+  .tagged :global(strong),
+  .delete-list :global(.del-name strong) {
+    font: 13px var(--font-strong);
+    color: var(--c-ink);
+  }
+  .tagged :global(.tagged-who) {
+    flex: 1;
+    min-width: 0;
+    color: var(--c-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tagged :global(.tagged-marks) {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  /* The clips that the upload will delete: red, with what cannot be undone said before the tap. */
+  .deletes {
+    padding: var(--s-2) var(--s-3);
+    background: var(--c-white);
+    border: var(--border-w) solid var(--c-red);
+    border-radius: var(--radius);
+  }
+  .delete-warn {
+    margin: 0 0 var(--s-2);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .delete-list :global(li) {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    font-size: 14px;
+  }
+  .delete-list :global(.stays .del-stays) {
+    color: var(--c-muted);
+    font-style: italic;
+  }
+  .delete-list :global(.del-name) {
+    flex: 1;
+    min-width: 0;
+    color: var(--c-muted);
+  }
+  .count {
+    min-width: 24px;
+    padding: 0 var(--s-1);
+    text-align: center;
+    font: 13px/22px var(--font-strong);
+    color: var(--c-white);
+    background: var(--c-ink);
+    border-radius: 999px;
+  }
+  /* A new capture nudges the upload button, which is always in view (a toast would cover a short picture). */
+  [data-outbox-toggle].pulse {
+    animation: nudge 0.6s;
+  }
+  @keyframes nudge {
+    30% {
+      transform: scale(1.12);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .chev {
+      transition: none;
+    }
+    [data-outbox-toggle].pulse,
+    .spinner,
+    .rec-dot {
+      animation: none;
+    }
+  }
+  /* Room above and to the right so the delete buttons stay inside the grid. */
+  .shots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: var(--s-3);
+    padding: 10px 10px 2px 2px;
+  }
+  .shots :global(.shot) {
+    position: relative;
+    margin: 0;
+    aspect-ratio: 16 / 9;
+  }
+  .shots :global(.shot[hidden]) {
+    display: none;
+  }
+  .shots :global(.shot-open) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+  }
+  .shots :global(.shot img),
+  .shots .demo-thumb {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border: 2px solid var(--c-ink);
+    border-radius: 6px;
+  }
+  .shots :global(.shot-remove) {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    font-size: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--c-ink);
+    background: var(--c-white);
+    cursor: pointer;
+  }
+  /* The button looks small but its touch area is a full --hit square. */
+  .shots :global(.shot-remove)::before {
+    content: '';
+    position: absolute;
+    inset: calc((var(--hit) - 100%) / -2);
+  }
+  /* An uploaded capture: a ✓ where a pending one has its ✕. It is a mark, not a button. */
+  .shots :global(.shot-done) {
+    position: absolute;
+    top: -8px;
+    right: -8px;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 50%;
+    border: 2px solid var(--c-ink);
+    background: var(--c-green);
+    color: var(--c-ink);
+  }
+  /* Who surfs in the capture's clip: the surfers' dots on its corner. */
+  .shots :global(.shot-tags) {
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    display: flex;
+    gap: 2px;
+    pointer-events: none;
+  }
+
+  /* Only for /design/ */
+  .demo-thumb,
+  .demo-frame {
+    background: linear-gradient(180deg, var(--c-sky) 0 55%, #e9d8a6 56% 100%);
+  }
+  .demo-thumb {
+    display: block;
+    width: 64px;
+    height: 36px;
+    border-radius: 4px;
+  }
+
+  /* "Immersive": only the picture, the tools and the controls (the site header is hidden by the page). */
+  [data-immersive] .bar,
+  [data-immersive] .clips,
+  [data-immersive] .outbox {
+    display: none !important;
+  }
+
+  /* A touch screen has no keyboard: no shortcuts button. */
+  @media (pointer: coarse) {
+    .keys-open {
+      display: none;
+    }
+  }
+  .keys-open :global(.tool-icon) {
+    width: 1.25em;
+    height: 1.25em;
+  }
+
+  .wave:has([data-wave]:empty) {
+    display: none;
+  }
+
+  /* Wider than a phone: names show, labels show. */
+  @media (min-width: 480px) {
+    .finish-long {
+      display: inline;
+    }
+    .finish-short {
+      display: none;
+    }
+  }
+  /* Room for words in the bar (not on a phone on its side: it is wide but short). */
+  @media (min-width: 600px) and (min-height: 501px) {
+    .btn .label {
+      display: inline;
+    }
+    .field-label {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+    [data-recording='true'] .rec-label {
+      display: inline;
+    }
+  }
+
+  /* Laptop: clips on the left, tools in a column next to the picture, clip tags over its corner. */
+  @media (min-width: 761px) and (min-height: 501px) {
+    .review {
+      padding: var(--s-3) var(--s-4);
+      gap: var(--s-2) 0;
+      grid-template-columns: auto auto minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        'bar bar bar'
+        'clips rail viewer'
+        'clips transport transport';
+    }
+    .bar {
+      margin-bottom: var(--s-2);
+    }
+    .field {
+      flex: none;
+    }
+    select,
+    input[type='date'] {
+      width: auto;
+    }
+    [data-has-clips='true'] .bar > .bar-pick {
+      display: inline-flex;
+    }
+    .drawer-pick {
+      display: none;
+    }
+    .rail {
+      margin-right: var(--s-3);
+      flex-direction: column;
+      justify-content: flex-start;
+      overflow-y: auto;
+      align-self: start;
+      max-height: 100%;
+    }
+    .tools,
+    .colors,
+    .snap {
+      display: flex;
+      flex-direction: column;
+      gap: var(--s-1);
+      flex: none;
+    }
+    .colors,
+    .snap {
+      margin: var(--s-1) 0 0;
+      padding: var(--s-2) 0 0;
+      border-top: 2px solid var(--c-ink);
+    }
+    .tool,
+    .swatch {
+      flex: none;
+      width: var(--hit);
+    }
+    .clips {
+      grid-area: clips;
+      position: relative;
+      width: min(var(--list-w), 40vw);
+      margin-right: 26px;
+      margin-bottom: 0;
+      z-index: auto;
+    }
+    /* Open unless closed by hand. */
+    [data-has-clips='true']:not([data-list='closed']) .clips {
+      display: flex;
+    }
+    /* In the gutter right of the list, after its shadow: drag it, or ← → on it, to change the list's width
+       (list-width-page.ts). */
+    .list-handle {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: calc(100% + var(--border-w) + var(--shadow-d));
+      width: calc(26px - var(--shadow-d));
+      display: grid;
+      place-items: center;
+      cursor: col-resize;
+      touch-action: none;
+    }
+    .list-handle:focus-visible {
+      outline: none;
+    }
+    .list-grip {
+      position: relative;
+      width: 16px;
+      height: 48px;
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      background: var(--c-paper);
+      border: 2px solid var(--c-ink);
+      border-radius: 6px;
+    }
+    /* 16 px wide like the tab: the dots sit in its middle, clear of the 2 px border. */
+    .list-grip :global(.tool-icon) {
+      display: block;
+      width: 16px;
+      height: 16px;
+      margin-inline: -2px;
+      stroke-width: 3.4;
+    }
+    .list-handle:hover .list-grip,
+    .list-handle:focus-visible .list-grip,
+    [data-resizing] .list-grip {
+      background: var(--c-yellow);
+    }
+    .list-handle:focus-visible .list-grip {
+      outline: 3px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    /* While dragging: a dashed line down the gutter and the list lifts. */
+    [data-resizing] .list-handle::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: calc(50% - 1px);
+      border-left: 2px dashed var(--c-ink);
+    }
+    [data-resizing] .clips {
+      box-shadow: 6px 6px 0 var(--c-ink);
+    }
+    [data-resizing] {
+      cursor: col-resize;
+    }
+    [data-list='closed'] .clips {
+      display: none;
+    }
+    .tagger {
+      grid-area: viewer;
+      align-self: start;
+      justify-self: start;
+      margin: var(--s-2);
+    }
+    .tag-pop {
+      top: calc(100% + var(--s-2));
+      bottom: auto;
+    }
+    .outbox {
+      inset: calc(var(--s-3) + var(--hit) + var(--s-3)) var(--s-4) var(--s-3) auto;
+      width: min(26rem, 45%);
+    }
+    .transport {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: 'step seek opts';
+      gap: var(--s-4);
+    }
+    .t-opts {
+      gap: var(--s-3);
+    }
+    .readout {
+      min-width: 17ch;
+      font-size: 15px;
+    }
+  }
+  /* A short laptop window: the tools sit in two columns so they all fit next to the picture. */
+  @media (min-width: 761px) and (min-height: 501px) and (max-height: 760px) {
+    .rail {
+      display: grid;
+      grid-template-columns: repeat(2, var(--hit));
+      align-content: start;
+    }
+    .tools,
+    .colors,
+    .snap {
+      display: contents;
+    }
+    .colors,
+    .snap {
+      border: 0;
+      margin: 0;
+      padding: 0;
+    }
+  }
+  @media (min-width: 1100px) and (min-height: 501px) {
+    .btn .label.wide-only {
+      display: inline;
+    }
+  }
+
+  /* A phone on its side: the picture gets the full height; tools left, clip tags over the picture, timeline below. */
+  @media (orientation: landscape) and (max-height: 500px) {
+    .review {
+      padding: var(--s-1) var(--s-2);
+      gap: var(--s-1) var(--s-2);
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-areas:
+        'rail bar'
+        'rail viewer'
+        'rail transport';
+    }
+    .rail {
+      display: grid;
+      grid-template-columns: repeat(2, var(--hit));
+      align-content: start;
+      align-self: stretch;
+      overflow-y: auto;
+    }
+    .tools,
+    .colors,
+    .snap {
+      display: contents;
+    }
+    .colors,
+    .snap {
+      border: 0;
+      margin: 0;
+      padding: 0;
+    }
+    .tool,
+    .swatch {
+      width: var(--hit);
+      max-width: none;
+    }
+    .tagger {
+      grid-area: viewer;
+      align-self: start;
+      justify-self: start;
+      margin: var(--s-1);
+    }
+    .tag-pop {
+      top: calc(100% + var(--s-1));
+      bottom: auto;
+      max-height: calc(100vh - 6rem);
+    }
+    .outbox {
+      inset: var(--s-1);
+    }
+    .transport {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: 'step seek opts';
+      gap: var(--s-2);
+    }
+    .readout {
+      font-size: 13px;
+    }
+    /* No room for the time of day next to the timeline. */
+    .wave {
+      display: none;
+    }
+    .clips {
+      max-height: 100%;
+    }
+    .record-pop {
+      width: min(26rem, 100%);
+    }
+  }
+</style>
