@@ -1,0 +1,72 @@
+---
+import { LANGS, pathFor, switchLang, t, type Lang } from '../lib/i18n';
+
+interface Props {
+  lang: Lang;
+  name: string;
+  langSwitch?: boolean;
+}
+
+const { lang, name, langSwitch = true } = Astro.props;
+const base = import.meta.env.BASE_URL;
+---
+
+<header>
+  <div class="wrap bar">
+    <a class="brand" href={pathFor(lang, '/', base)}>{name}</a>
+    {
+      langSwitch && (
+        <nav class="lang" aria-label={t(lang, 'site.langLabel')}>
+          {LANGS.map((l) => (
+            <a href={switchLang(Astro.url.pathname, base, l)} aria-current={l === lang ? 'page' : undefined} hreflang={t(l, 'site.htmlLang')} lang={t(l, 'site.htmlLang')}>
+              {l.toUpperCase()}
+            </a>
+          ))}
+        </nav>
+      )
+    }
+  </div>
+</header>
+
+<style>
+  header {
+    background: var(--c-brand);
+    color: var(--c-white);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+    padding-block: var(--s-3);
+  }
+  .brand {
+    font: 700 15px var(--font-head);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-decoration: none;
+    color: var(--c-white);
+  }
+  .brand:hover {
+    text-decoration: underline;
+  }
+  .lang {
+    display: flex;
+    border: 2px solid var(--c-yellow);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .lang a {
+    font: 13px var(--font-head);
+    padding: 4px 12px;
+    text-decoration: none;
+    color: var(--c-yellow);
+  }
+  .lang a:not([aria-current='page']):hover {
+    background: color-mix(in srgb, var(--c-yellow) 22%, transparent);
+  }
+  .lang a[aria-current='page'] {
+    background: var(--c-yellow);
+    color: var(--c-ink);
+  }
+</style>

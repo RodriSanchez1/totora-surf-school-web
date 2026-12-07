@@ -1,0 +1,277 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--c-page);
+  color: var(--c-ink);
+  font: 16px/1.6 var(--font-body);
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: var(--c-sky);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 3px;
+}
+/* Text links: the underline takes the text color on hover. */
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+/*
+ * Raised surfaces you can press: buttons, session days, surfer cards.
+ * One pattern everywhere, with the proportions in tokens.css (--shadow-d, --lift).
+ * data-demo forces a state on /design/.
+ */
+.btn,
+.pressable {
+  box-shadow: var(--shadow);
+  transition:
+    transform var(--press-time) ease-out,
+    box-shadow var(--press-time) ease-out;
+}
+:is(.btn, .pressable):where(:not(:disabled)):hover,
+:is(.btn, .pressable)[data-demo='hover'] {
+  transform: translate(calc(-1 * var(--lift)), calc(-1 * var(--lift)));
+  box-shadow: var(--shadow-hover);
+}
+:is(.btn, .pressable):where(:not(:disabled)):active,
+:is(.btn, .pressable)[data-demo='press'] {
+  transform: translate(var(--lift), var(--lift));
+  box-shadow: var(--shadow-press);
+}
+
+:focus-visible {
+  outline: 3px solid var(--c-sky);
+  outline-offset: 2px;
+}
+
+.wrap {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: 0 var(--s-4);
+}
+
+.section-title {
+  font: 20px/1.1 var(--font-head);
+  margin: var(--s-6) 0 var(--s-3);
+}
+
+/* Long reading block: always on paper, never directly on the page background. */
+.prose {
+  background: var(--c-paper);
+  border: var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--s-4) var(--s-5);
+}
+.prose h2,
+.prose h3 {
+  font-family: var(--font-strong);
+  font-weight: 400;
+  line-height: 1.2;
+  margin: var(--s-5) 0 var(--s-2);
+}
+.prose h2 {
+  font-size: 20px;
+}
+.prose h3 {
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--c-red);
+}
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose ul,
+.prose ol {
+  padding-left: 22px;
+}
+.prose li {
+  margin: 6px 0;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 15px;
+}
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 2px solid var(--c-ink);
+}
+th {
+  font: 12px var(--font-head);
+  letter-spacing: 0.04em;
+}
+td:first-child {
+  font-family: var(--font-strong);
+}
+/* On mobile each table row stacks; data-k repeats the column header. */
+@media (max-width: 640px) {
+  thead {
+    display: none;
+  }
+  tr {
+    display: block;
+    padding: var(--s-2) 0;
+    border-bottom: 2px solid var(--c-ink);
+  }
+  td {
+    display: block;
+    border: 0;
+    padding: 2px 0;
+  }
+  td[data-k]::before {
+    content: attr(data-k) ': ';
+    font: 11px var(--font-head);
+  }
+}
+
+/* Read by screen readers, not shown. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* hidden always wins, even if the class sets display (e.g. .btn). */
+[hidden] {
+  display: none !important;
+}
+
+/* Buttons. .primary for the main action; .record for recording. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  font: 15px/1.2 var(--font-head);
+  color: var(--c-ink);
+  background: var(--c-white);
+  border: var(--border);
+  border-radius: var(--radius);
+  padding: var(--s-3) var(--s-4);
+  cursor: pointer;
+  text-decoration: none;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn.primary {
+  background: var(--c-yellow);
+}
+/* Toolbar button: smaller text and padding, the touch area stays 44 px. */
+.btn.small {
+  min-width: 44px;
+  min-height: 44px;
+  padding: var(--s-1) var(--s-2);
+  font-size: 14px;
+}
+.btn.record {
+  background: var(--c-red);
+  color: var(--c-white);
+  font-size: 20px;
+  padding: var(--s-4) var(--s-5);
+}
+
+/* Short notice on paper. .warn for warnings, .error for errors. */
+.notice {
+  background: var(--c-paper);
+  border: var(--border);
+  border-left-width: 10px;
+  border-left-color: var(--c-sky);
+  border-radius: var(--radius);
+  padding: var(--s-3) var(--s-4);
+  margin: var(--s-3) 0;
+}
+.notice.warn {
+  border-left-color: var(--c-yellow);
+}
+.notice.error {
+  border-left-color: var(--c-red);
+}
+
+/* Surfer chip. --accent is the surfer's color; .out (or an unticked checkbox inside) = not in the water. */
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-3);
+  font: 14px/1.2 var(--font-strong);
+  color: var(--c-ink);
+  background: var(--accent, var(--c-yellow));
+  border: var(--border);
+  border-radius: 999px;
+}
+.chip.out,
+.chip:has(input:not(:checked)) {
+  background: var(--c-paper);
+  color: var(--c-muted);
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.chip:has(input) {
+  cursor: pointer;
+}
+.chip:focus-within {
+  outline: 3px solid var(--c-sky);
+  outline-offset: 2px;
+}
+.chip input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+progress {
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  border: var(--border);
+  border-radius: 999px;
+  background: var(--c-white);
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: var(--c-white);
+}
+progress::-webkit-progress-value {
+  background: var(--c-green);
+}
+progress::-moz-progress-bar {
+  background: var(--c-green);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}
