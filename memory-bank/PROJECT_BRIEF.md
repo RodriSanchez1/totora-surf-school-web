@@ -140,3 +140,6 @@ Language context provided via `LanguageProvider` component wrapping the entire a
 4. **Video Services** - Professional HD camera recording, drone footage, and technical surf analysis
 5. **Hostel Accommodation** - Oceanfront lodging
 6. **Cultural Experience** - Caballito de totora (traditional reed boat) heritage experiences
+
+### Sessions site (sesiones/)
+A separate static Astro 7 site in `sesiones/`, served at `/sesiones/` (ES, EN, PT-BR, `noindex`). It holds the video review editor at `/sesiones/editor/` (code in `sesiones/src/editor/`, config in `sesiones/src/data/editor.yaml`). The deploy workflow builds the landing and this site into one Pages artifact (`npm run build:all`, Node 24). Rules for agents: `sesiones/AGENTS.md`. Its styles are provisional until the design-system issue.
