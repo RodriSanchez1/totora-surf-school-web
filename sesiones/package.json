@@ -7,7 +7,9 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "vitest run"
+    "test": "vitest run",
+    "shots": "node scripts/shots.mjs",
+    "avatars": "node scripts/avatars.mjs"
   },
   "engines": {
     "node": ">=24"
