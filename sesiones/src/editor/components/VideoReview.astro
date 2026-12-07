@@ -86,7 +86,7 @@ const texts: Texts = {
 };
 const colors = [
   { value: '#ffd400', token: 'var(--c-yellow)' },
-  { value: '#e4261c', token: 'var(--c-red)' },
+  { value: '#e4261c', token: 'var(--c-danger)' },
   { value: '#ffffff', token: 'var(--c-white)' },
 ];
 const speeds = [1, 0.5, 0.25];
@@ -897,14 +897,14 @@ const demoClips = [
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--c-red);
+    background: var(--c-danger);
     animation: blink 1.2s steps(2) infinite;
   }
   [data-recording='true'] .rec-dot {
     display: inline-block;
   }
   [data-recording='true'] .rec-label {
-    color: var(--c-red);
+    color: var(--c-danger);
   }
   .rec-toggle[aria-expanded='true'] {
     background: var(--c-yellow);
@@ -1052,7 +1052,7 @@ const demoClips = [
   }
   /* Marked: red with a white icon. */
   .clip-delete[aria-pressed='true'] {
-    background: var(--c-red);
+    background: var(--c-danger);
     color: var(--c-white);
   }
   /* Locked during an upload: faded where it shows, still hidden on the rows a mouse is not over. */
@@ -1092,7 +1092,7 @@ const demoClips = [
     box-sizing: border-box;
     border: 2px solid var(--c-white);
     border-radius: 50%;
-    background: var(--c-red);
+    background: var(--c-danger);
     color: var(--c-white);
     font-size: 8px;
     line-height: 10px;
@@ -1394,7 +1394,7 @@ const demoClips = [
   .warn-text::before {
     content: '⚠ ';
     content: '⚠ ' / '';
-    color: var(--c-red);
+    color: var(--c-danger);
   }
   .state.loading {
     flex-direction: column;
@@ -1520,14 +1520,14 @@ const demoClips = [
     box-sizing: border-box;
     border: 2px solid var(--c-ink);
     border-radius: 999px;
-    background: linear-gradient(to right, var(--c-red) var(--played, 0%), var(--c-white) var(--played, 0%));
+    background: linear-gradient(to right, var(--c-danger) var(--played, 0%), var(--c-white) var(--played, 0%));
   }
   .seek::-moz-range-track {
     height: var(--track);
     box-sizing: border-box;
     border: 2px solid var(--c-ink);
     border-radius: 999px;
-    background: linear-gradient(to right, var(--c-red) var(--played, 0%), var(--c-white) var(--played, 0%));
+    background: linear-gradient(to right, var(--c-danger) var(--played, 0%), var(--c-white) var(--played, 0%));
   }
   .seek::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -1604,14 +1604,14 @@ const demoClips = [
     box-sizing: border-box;
     border: 2px solid var(--c-ink);
     border-radius: 999px;
-    background: linear-gradient(to top, var(--c-red) var(--played, 0%), var(--c-white) var(--played, 0%));
+    background: linear-gradient(to top, var(--c-danger) var(--played, 0%), var(--c-white) var(--played, 0%));
   }
   .vol::-moz-range-track {
     width: 10px;
     box-sizing: border-box;
     border: 2px solid var(--c-ink);
     border-radius: 999px;
-    background: linear-gradient(to top, var(--c-red) var(--played, 0%), var(--c-white) var(--played, 0%));
+    background: linear-gradient(to top, var(--c-danger) var(--played, 0%), var(--c-white) var(--played, 0%));
   }
   .vol::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -1895,7 +1895,7 @@ const demoClips = [
   .deletes {
     padding: var(--s-2) var(--s-3);
     background: var(--c-white);
-    border: var(--border-w) solid var(--c-red);
+    border: var(--border-w) solid var(--c-danger);
     border-radius: var(--radius);
   }
   .delete-warn {

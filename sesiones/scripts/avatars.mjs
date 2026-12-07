@@ -14,8 +14,8 @@ for (const { id, name } of config.students ?? []) {
     console.log(`= ${out} (already exists)`);
     continue;
   }
-  // PROVISIONAL background colors, like the values in src/styles/tokens.css.
-  const svg = createAvatar(adventurer, { seed: name, backgroundColor: ['fecb46', '4aa0d8', 'f9f9f7'] }).toString();
+  // Background colors from src/styles/tokens.css (--c-yellow, --c-sky, --c-page).
+  const svg = createAvatar(adventurer, { seed: name, backgroundColor: ['fecb46', '4aa0d8', 'e3f0f9'] }).toString();
   writeFileSync(out, svg);
   console.log(`+ ${out}`);
 }
