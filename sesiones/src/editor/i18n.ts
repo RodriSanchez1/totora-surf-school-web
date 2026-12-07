@@ -135,7 +135,7 @@ const es = {
   'review.record': 'Grabar el audio en este dispositivo',
   'review.recording': 'Grabando',
   'review.recordTitle': 'Grabar la charla en este dispositivo',
-  'review.recordHelp': 'Si otro dispositivo ya graba el audio (por ejemplo un celular en la página de subida de audio), no hace falta grabar acá.',
+  'review.recordHelp': 'Si otro dispositivo ya graba el audio (por ejemplo un celular), no hace falta grabar acá.',
   'review.keysOpen': 'Atajos de teclado',
   'review.keysTitle': 'Atajos de teclado',
   'review.keysClose': 'Cerrar',
