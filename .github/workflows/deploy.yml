@@ -24,14 +24,25 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
           cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            sesiones/package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          npm ci --prefix sesiones
 
-      - name: Build
-        run: npm run build
+      - name: Check and test the sessions site
+        run: |
+          npm --prefix sesiones run check
+          npm --prefix sesiones test
+
+      # The landing goes to dist/, the sessions site to dist/sesiones/ (served at /sesiones/).
+      - name: Build the landing and the sessions site
+        run: npm run build:all
 
       - name: Setup Pages
         uses: actions/configure-pages@v4

@@ -1,0 +1,56 @@
+/*
+ * Design tokens. PROVISIONAL: a minimal neutral set taken from the landing page (Tailwind config in the repo's
+ * index.html, Tailwind default grays, Inter). The design-system issue replaces these values; it does not need to
+ * rename them. Keep the names: the editor and the site use them.
+ */
+:root {
+  /* Base palette */
+  --c-page: #f9f9f7; /* page background (landing totora.cream) */
+  --c-paper: #ffffff; /* cards and reading blocks */
+  --c-white: #ffffff;
+  --c-ink: #1f2937; /* text and borders (Tailwind gray-800) */
+  --c-muted: #6b7280; /* secondary text (Tailwind gray-500) */
+  --c-brand: #004e86; /* landing totora.dark */
+  --c-yellow: #fecb46; /* primary action (landing totora.yellow) */
+  --c-red: #dc2626; /* delete, recording (Tailwind red-600) */
+
+  /* Dims the screen around what the guided tour points at */
+  --scrim: color-mix(in srgb, var(--c-ink) 62%, transparent);
+
+  /* Keyboard focus ring */
+  --focus-ring: var(--c-brand);
+
+  /* Student accents (src/data/editor.yaml → students[].color) */
+  --c-sky: #4aa0d8; /* landing totora.light */
+  --c-green: #16a34a; /* Tailwind green-600 */
+  --c-pink: #db2777; /* Tailwind pink-600 */
+
+  /* Typography: Inter everywhere, like the landing */
+  --font-display: 'Inter', system-ui, sans-serif;
+  --font-head: 'Inter', system-ui, sans-serif;
+  --font-strong: 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+
+  /* Shape */
+  --border-w: 2px;
+  --border: var(--border-w) solid var(--c-ink);
+  --radius: 8px;
+  --shadow-d: 2px;
+  --shadow: var(--shadow-d) var(--shadow-d) 0 var(--c-ink);
+
+  /* Pressing (.pressable): see global.css */
+  --lift: calc(var(--shadow-d) / 2);
+  --shadow-hover: calc(var(--shadow-d) + var(--lift)) calc(var(--shadow-d) + var(--lift)) 0 var(--c-ink);
+  --shadow-press: calc(var(--shadow-d) - var(--lift)) calc(var(--shadow-d) - var(--lift)) 0 var(--c-ink);
+  --press-time: 0.12s;
+
+  /* Spacing (scale of 4) */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 48px;
+
+  --max-w: 960px;
+}
