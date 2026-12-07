@@ -22,7 +22,7 @@ const sources = files(ROOT).filter((f) => /\.(ts|astro)$/.test(f));
 describe('src/editor', () => {
   it('imports only from inside itself', () => {
     const outside = sources.flatMap((file) =>
-      [...readFileSync(file, 'utf8').matchAll(/(?:from|import) '(\.[^']+)'/g)]
+      [...readFileSync(file, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g)]
         .map((m) => m[1])
         .filter((spec) => !resolve(dirname(file), spec).startsWith(ROOT + sep))
         .map((spec) => `${file} → ${spec}`),
