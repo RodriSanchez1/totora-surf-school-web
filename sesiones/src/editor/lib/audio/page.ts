@@ -474,11 +474,22 @@ export function init(root: HTMLElement): void {
       other.hidden = (target as HTMLSelectElement).value !== OTHER_SPOT;
       if (!other.hidden) other.focus();
     }
-    if (target.matches('[data-footage-date]')) target.dataset.touched = '1';
+    if (target.matches('[data-footage-date]')) {
+      target.dataset.touched = '1';
+      // A cleared card date takes the talk's date: footage without a date is dropped when it is read back.
+      const input = target as HTMLInputElement;
+      if (!input.value) input.value = dateInput.value;
+    }
     footageChanged();
   });
   footageBox.addEventListener('input', (e) => {
     if ((e.target as HTMLElement).matches('[data-footage-spot-other]')) footageChanged();
+  });
+
+  // A cleared date field goes back to today: the review and the audio need a date for their file names.
+  // Registered before the listener below, so the first card never copies an empty date.
+  dateInput.addEventListener('change', () => {
+    if (!dateInput.value) dateInput.value = todayIn(timeZone);
   });
 
   // The first card follows the talk's date until the user changes it.
@@ -511,10 +522,6 @@ export function init(root: HTMLElement): void {
   // --- Startup ---
 
   dateInput.value = todayIn(timeZone);
-  // A cleared date field goes back to today: the review and the audio need a date for their file names.
-  dateInput.addEventListener('change', () => {
-    if (!dateInput.value) dateInput.value = todayIn(timeZone);
-  });
   cards.querySelector<HTMLInputElement>('[data-footage-date]')!.value = dateInput.value;
   cards.querySelector<HTMLSelectElement>('[data-footage-time]')!.value = defaultTime(timeIn(timeZone, new Date()));
   if (!mime) {
