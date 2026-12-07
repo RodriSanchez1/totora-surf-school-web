@@ -1,12 +1,13 @@
 /*
- * Design tokens of Marejada, the shared design system of the owner's surf projects (origin: surftriplapedre).
- * Between projects only the colour values change; every other token, and every name, stays the same, so a component
- * moves between projects unchanged. Spec: docs/superpowers/specs/2026-12-07-sesiones-design-system-design.md.
- * Visual catalog at /sesiones/design/. tests/tokens.test.ts checks the contrast pairs (WCAG 2.2 AA).
- * Colours are 6-digit hex so the catalog and the test can read them.
+ * Design tokens shared by every theme of the design system, and this project's colour palette.
+ * Token names are the same in every project and every theme, so a component moves between them unchanged.
+ * Themes (Marejada, Desplayado) set type and shape in src/styles/themes/; projects set only the colour values here.
+ * Spec: docs/superpowers/specs/2026-12-07-sesiones-design-system-design.md. Catalog at /sesiones/design/.
+ * tests/tokens.test.ts checks the contrast pairs (WCAG 2.2 AA). Colours are 6-digit hex so the catalog and the test
+ * can read them.
  */
 :root {
-  /* Base palette (this project's colours) */
+  /* Palette (Totora's colours) */
   --c-page: #e3f0f9; /* Espuma: page background (surftriplapedre names this role --c-orange) */
   --c-brand: #004e86; /* Azul Totora: the header band (not in surftriplapedre) */
   --c-red: #ff7a6e; /* Coral: a student accent only, never delete or errors */
@@ -31,17 +32,11 @@
   --c-green: #3cc46e;
   --c-pink: #f47ab4;
 
-  /* Typography */
-  --font-display: 'Bungee Shade', 'Bungee', system-ui, sans-serif;
-  --font-head: 'Bungee', system-ui, sans-serif;
-  --font-strong: 'Archivo Black', system-ui, sans-serif;
-  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-
-  /* Shape */
-  --border-w: 3px;
+  /* Type and shape come from the active theme (src/styles/themes/<id>.css, list in themes/registry.ts):
+     --font-display, --font-head, --font-strong, --font-body, --head-case, --head-tracking, --h3-size,
+     --border-w, --radius, --radius-control, --shadow-d, --band-pattern, --band-border-w, --band-pad, --brand-size.
+     The tokens below derive from them. */
   --border: var(--border-w) solid var(--c-ink);
-  --radius: 8px;
-  --shadow-d: 4px;
   --shadow: var(--shadow-d) var(--shadow-d) 0 var(--c-ink);
 
   /* Pressing (.pressable): hover lifts a raised surface by half its shadow and the shadow grows by the same,

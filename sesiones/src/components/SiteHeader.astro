@@ -1,7 +1,8 @@
 ---
 /**
  * The site header: the brand band with the logo mark, the site name and the language switch.
- * Same pattern as the other Marejada projects; the band takes --c-brand and the logo stands where they put an emoji.
+ * Same pattern in every theme: the band takes --c-brand (plus the theme's --band-pattern) and the logo stands where
+ * surftriplapedre puts an emoji.
  */
 import logo from '../assets/logo-mark.webp';
 import { LANGS, pathFor, switchLang, t, type Lang } from '../lib/i18n';
@@ -40,7 +41,8 @@ const base = import.meta.env.BASE_URL;
   header {
     /* A dark band: the ink focus ring would not show on it. */
     --focus-ring: var(--c-yellow);
-    background: var(--c-brand);
+    background: var(--band-pattern), var(--c-brand);
+    border-bottom: var(--band-border-w) solid var(--c-ink);
     color: var(--c-white);
   }
   .bar {
@@ -48,16 +50,16 @@ const base = import.meta.env.BASE_URL;
     align-items: center;
     justify-content: space-between;
     gap: var(--s-3);
-    padding-block: var(--s-3);
+    padding-block: var(--band-pad);
   }
   .brand {
     display: flex;
     align-items: center;
     gap: var(--s-2);
     min-width: 0;
-    font: 15px var(--font-head);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font: var(--brand-size) var(--font-head);
+    letter-spacing: var(--head-tracking);
+    text-transform: var(--head-case);
     text-decoration: none;
     color: var(--c-yellow);
   }
