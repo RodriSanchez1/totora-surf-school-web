@@ -191,17 +191,17 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
   - `save(students)`: if no `load()` ran yet, find first. No file → `POST ${FILES_URL}?fields=id` with `{ name: 'students.json', parents: [folder], mimeType: 'application/json' }`. Then `PATCH ${MEDIA_URL}/<id>?uploadType=media` with `Content-Type: application/json; charset=UTF-8` and body `toRosterFile(students, top)`.
   - The file id is not cached on the device: one search per load is cheaper than handling a stale id (a call for the PR).
 
-- [ ] **Step 1: Write the failing tests** with the `fakeFetch`/`deps` helpers copied from `tests/upload.test.ts` (respond with `new Response(JSON.stringify(body), { status })`):
+- [x] **Step 1: Write the failing tests** with the `fakeFetch`/`deps` helpers copied from `tests/upload.test.ts` (respond with `new Response(JSON.stringify(body), { status })`):
   - `reads nothing when the folder has no students.json`: find → `{ files: [] }`; `load()` → `[]`; `new URL(calls[0].url).searchParams.get('q')` contains `name = 'students.json'` and `'folder1' in parents`.
   - `reads the file it finds`: find → `{ files: [{ id: 'f1' }] }`, media → a two-student file; `load()` returns them; second call URL is `${FILES_URL}/f1?alt=media`.
   - `creates the file on the first save`: find → none, create → `{ id: 'new' }`, PATCH → 200; the create body has `parents: ['folder1']`; the PATCH URL is `${MEDIA_URL}/new?uploadType=media` and its body parses to the saved students.
   - `keeps unknown top-level fields on save`: load a file `{ version: 2, extra: 1, students: [] }`, save one student; the PATCH body has `version: 2, extra: 1`.
   - `throws PermissionError on 403`: find → 403.
   - `does not swallow a broken file`: media → `'{nope'`; `load()` rejects with `RosterFormatError`.
-- [ ] **Step 2: Run** `npx vitest run src/editor/tests/roster-drive.test.ts` — expected: FAIL.
-- [ ] **Step 3: Implement**: in `upload.ts` add `export` to `authorized` and `quote` and add `MEDIA_URL`; write `drive.ts`.
-- [ ] **Step 4: Run** `npx vitest run src/editor/tests/roster-drive.test.ts src/editor/tests/upload.test.ts` — expected: PASS.
-- [ ] **Step 5: Commit** `git commit -m "Read and write students.json in the Drive folder"`.
+- [x] **Step 2: Run** `npx vitest run src/editor/tests/roster-drive.test.ts` — expected: FAIL.
+- [x] **Step 3: Implement**: in `upload.ts` add `export` to `authorized` and `quote` and add `MEDIA_URL`; write `drive.ts`.
+- [x] **Step 4: Run** `npx vitest run src/editor/tests/roster-drive.test.ts src/editor/tests/upload.test.ts` — expected: PASS.
+- [x] **Step 5: Commit** `git commit -m "Read and write students.json in the Drive folder"`.
 
 ### Task 4: The shared roster  ·  Sonnet
 
