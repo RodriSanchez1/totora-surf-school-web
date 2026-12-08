@@ -38,7 +38,7 @@ let drive: FakeDrive;
 let device: MemoryDevice;
 let tick: number;
 const now = () => at(String(5 + tick++));
-const make = (d: MemoryDevice = device) => new Roster({ seed, device: d, drive, signedIn: () => signed, now });
+const make = (d: DeviceStore = device) => new Roster({ seed, device: d, drive, signedIn: () => signed, now });
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const names = (list: Student[]) => list.map((s) => s.name);
 
