@@ -48,6 +48,7 @@ src/editor/                   THE EDITOR (portable, see rule 2)
   lib/review/                 page.ts (controller), clips, draw, zoom, motion, reverse, playback, folder (.analysis/),
                               store (IndexedDB), log, state, outbox, tour, mp4 (clip header)...
   lib/audio/                  Google login (google.ts), Drive upload (upload.ts), recorder, store, filenames
+  lib/roster/                 students: pure functions (roster.ts), device and Drive stores, the shared Roster (sync.ts), the picker, avatars
   tests/                      unit tests of the editor
 tests/                        site tests and the editor boundary test
 scripts/shots.mjs             screenshots at 390 px and 1280 px
@@ -73,8 +74,12 @@ If a subagent gets stuck or finds an open decision, it goes back to the main mod
 
 ### Add a student  ·  Haiku
 
+Diego adds students from the editor (the picker's «Agregar» line); they live on the device and in `students.json` in the Drive folder.
+
+To seed students in bulk (developer):
+
 1. Add `{ id, name, color }` under `students` in `src/data/editor.yaml`. `id` is lowercase letters, digits and hyphens (not `demo-...`: the catalog uses those); `color` is `red | sky | yellow | green | pink`.
-2. `npm run avatars` writes `public/avatars/<id>.svg`.
+2. `npm run avatars` writes `public/avatars/<id>.svg`. The script draws the same avatar the editor draws in the browser (`src/editor/lib/roster/avatar.ts`).
 3. `npm run build`.
 
 ### Turn on the Drive upload  ·  human
@@ -87,6 +92,9 @@ The editor uploads captures and review logs straight from the browser to a Drive
 4. Clients → OAuth client ID, type **Web application**, origins `https://totorasurfschool.pe` and `http://localhost:4321`. Origins have no path.
 5. In `src/data/editor.yaml`, add `drive: { folderId, clientId, contact }`. `contact` is the name shown when an account has no access.
 6. Never commit the `client_secret_*.json` that Google downloads.
+7. The editor writes `students.json` at the root of the folder. With the `drive.file` scope each Google account sees only the files the app created with that account, so one account (the head instructor's) is the expected writer; a second account would start its own `students.json`. Not checked with two real accounts yet.
+
+   Known limit: two devices that add the same new name while both are offline make the same id (`ana-2`) and become one student when they sync. Add from one device, or sync before adding.
 
 ### Switch or add a theme  ·  Sonnet
 
