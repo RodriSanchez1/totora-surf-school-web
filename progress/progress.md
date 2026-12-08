@@ -90,3 +90,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:00 · env-ci-agent-pointer · PRs #16 and #17 merged; done (required check moved to env-ci-required)
 - 2026-12-07 22:00 · sesiones-4 · PR #15 merged; themes on main; done
 - 2026-12-07 22:01 · env-18 · first direct progress push; global rule now points to this file; night runner reads it
+- 2026-12-07 22:02 · - · night runner armed: cron in WSL every 30 min, 23:00-03:30; takes blocks with turn: night
