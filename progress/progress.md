@@ -10,7 +10,7 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - stage: brainstorm
 - turn: day
 - issue: #6
-- question: How does a new student get loaded, by whom and when? Proposal: the student list is a JSON file in the Drive folder, editable from the editor; a session = date + beach + students present. Brainstorm paused for env-18.
+- question: Where does the student list live (proposal: JSON in the Drive folder, editable from the editor)? Is a session = date + beach + students present? Open in the brainstorm: how a new student gets loaded and by whom.
 
 #### editor-7 · Split clips by student for the pendrive
 - stage: brainstorm
@@ -30,8 +30,10 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - stage: pr-open
 - turn: day
 - issue: #4
+- base: feat/sesiones-base
 - spec: docs/superpowers/specs/2026-12-07-sesiones-design-system-design.md
 - branch: feat/sesiones-design-system, feat/sesiones-base
+- worktree: .claude/worktrees/design-system
 - pr: #14, #15
 - question: Merge PR #15 (brings the themes to main, closes #4). Merging deploys.
 
@@ -99,7 +101,7 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 21:04 · editor-6 · brainstorm started; asked how a new student gets loaded and by whom
 - 2026-12-07 21:10 · env-ci-agent-pointer · PRs #16 and #17 opened
 - 2026-12-07 21:25 · landing-casa-totora · owner's uncommitted Casa Totora work moved off main; owner gave the 4 Airbnb links (house + 3 rooms)
-- 2026-12-07 21:29 · landing-casa-totora · links wired, build OK, PR #19 opened (30b7bad)
-- 2026-12-07 21:31 · env-18 · brainstorm done: one progress file per repo, the central queue goes away, direct progress pushes to main; spec approved
+- 2026-12-07 21:29 · landing-casa-totora · links wired, build OK, PR #19 opened; main fast-forwarded to origin (30b7bad)
+- 2026-12-07 21:31 · env-18 · brainstorm done: one progress file per repo, the central queue goes away, direct progress pushes to main; spec approved (owner chose: CI check may be bypassed for progress pushes)
 - 2026-12-07 21:33 · env-18 · plan written (3 tasks; Task 2 waits for this PR's merge)
-- 2026-12-07 21:37 · env-18 · progress file built from the queue (this PR)
+- 2026-12-07 21:37 · env-18 · progress file built from the queue
