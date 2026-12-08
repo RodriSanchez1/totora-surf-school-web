@@ -382,6 +382,6 @@ Choices the spec left open, made while planning; the PR lists them with any made
 - The `students.json` file id is not kept on the device; each load searches the folder by name.
 - A failed roster sync does not stop an upload of a review or an audio; the student stays pending and reaches Drive on the next sync. A small line in the upload panel says when students are still pending.
 - Avatars of new students are seeded by name, as the spec says, so a rename changes the face of a student added in the editor (YAML students keep their files).
-- A YAML name loses ties to the device copy, so a later fix of a YAML name does not reach a device that already has the student.
+- A YAML name wins ties with the device copy, so a later fix of a YAML name reaches devices and Drive, unless the name was changed in the editor (an editor rename is newer and wins).
 - No proposal page (AGENTS.md rule 5): the spec already fixed the picker's layout; the catalog shows it in both themes.
 - The outbox filter row shows only students tagged in this folder's clips, not the whole roster.

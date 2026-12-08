@@ -13,7 +13,7 @@ The sessions site of the surf school, at https://totorasurfschool.pe/sesiones/ (
 
 1. **Data, not code.** Names, the school, the time zone, students, spots and Drive values come from `src/data/`. UI strings go in `src/lib/i18n.ts` (site) or `src/editor/i18n.ts` (editor). If you write a school name, a person's name or a date in an `.astro` or a `.ts`, it is wrong.
 2. **The editor is portable.** `src/editor/` will move to its own app later. It imports nothing from the rest of this project and names no school. It gets everything through `src/editor/config.ts` (`EditorConfig`) and `EditorView.astro`. It expects from the host: the token names in `src/styles/tokens.css`, the global classes in `src/styles/global.css`, an app shell (`BaseLayout` with `app`) and avatars at `<base>avatars/<id>.svg`. `tests/editor-boundary.test.ts` enforces the imports and the names.
-3. **Privacy.** Videos, audio and transcripts never go in the repo. The editor plays videos from the device and uploads only captures and logs to Drive.
+3. **Privacy.** Videos, audio and transcripts never go in the repo. The editor plays videos from the device and uploads only captures, logs and the student list (`students.json`: names, colours, dates) to Drive.
 4. **Design system first.** The site uses the shared design system of the owner's surf projects. It has named themes with the same components and the same token names: **Marejada** (live here) and **Desplayado** (origin: surftriplapedre). A theme sets only type and shape; the colours are this project's palette in `src/styles/tokens.css`. Components read only tokens, never a font, a corner size or a case of their own, so they work under every theme unchanged. Before creating a component, check the catalog at `/sesiones/design/` and `src/components/`. If you create one, add it to the catalog and look at it in every theme (`/sesiones/design/themes/<id>/`). Long text goes in `.prose`, on paper. Delete, errors and recording use `--c-danger`, never a student accent. A new colour pair goes in `PAIRS` in `src/lib/contrast.ts`, so `tests/tokens.test.ts` checks it. Spec: `docs/superpowers/specs/2026-12-07-sesiones-design-system-design.md`.
 5. **New designs are drawn locally.** A new UI design starts from the tokens and the existing components and is drawn as a proposal page: `src/pages/design/proposals/<topic>.astro`, seen at `/sesiones/design/proposals/<topic>/` in `npm run dev`. Show the options side by side, then only the chosen one. The feature's last task deletes the page; the spec records the decision.
 6. **Nothing visible from outside without confirmation.** Do not push, open or merge PRs, or change GitHub settings unless the human confirms it in that conversation.
@@ -94,7 +94,9 @@ The editor uploads captures and review logs straight from the browser to a Drive
 6. Never commit the `client_secret_*.json` that Google downloads.
 7. The editor writes `students.json` at the root of the folder. With the `drive.file` scope each Google account sees only the files the app created with that account, so one account (the head instructor's) is the expected writer; a second account would start its own `students.json`. Not checked with two real accounts yet.
 
-   Known limit: two devices that add the same new name while both are offline make the same id (`ana-2`) and become one student when they sync. Add from one device, or sync before adding.
+   Known limit: two devices that add the same new name between syncs make the same id (`ana-2`) and become one student when they sync. A device syncs at sign-in, on an add while signed in, and before an upload. Add from one device, or sync before adding.
+
+   If two `students.json` ever end up in the folder (two devices creating it at once), the editor reads the oldest one and merges into it. Anything else that reads the roster (the later pipeline) must also take the oldest.
 
 ### Switch or add a theme  ·  Sonnet
 
