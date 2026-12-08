@@ -114,3 +114,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:59 · env-progress-push · owner OK; progress-push merged into night-queue master (df91b79); done. Deferred minors: a failed fetch ends write_progress instead of using a try (tick.py ignores the result); stale-worktree test should assert its own worktree is gone; a landed push whose follow-up fetch fails returns False
 - 2026-12-08 15:06 · - · owner away: night runner also runs today 15:00-22:30 (NIGHTQ_START, one-off cron line), then the usual 23:00-03:30; first tick started editor-6 plan
 - 2026-12-08 15:20 · editor-6 · night: plan written (9 tasks + final check), one Opus critique round applied (T-key closing the panel while typing, two-tab merge, read-back retry, scoped styles) (de4dbd7)
+- 2026-12-08 20:01 · editor-6 · night: execute resumed after usage limits; Tasks 1-5 of 9 done and pushed (ad12456)
