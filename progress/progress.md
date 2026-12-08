@@ -26,17 +26,6 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 
 ### sesiones
 
-#### sesiones-4 · Design system: themes Marejada (live) and Desplayado
-- stage: pr-open
-- turn: day
-- issue: #4
-- base: feat/sesiones-base
-- spec: docs/superpowers/specs/2026-12-07-sesiones-design-system-design.md
-- branch: feat/sesiones-design-system, feat/sesiones-base
-- worktree: .claude/worktrees/design-system
-- pr: #14, #15
-- question: Merge PR #15 (brings the themes to main, closes #4). Merging deploys.
-
 #### sesiones-9 · Sessions site: monthly calendar and session pages
 - stage: brainstorm
 - turn: day
@@ -49,22 +38,10 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 
 ### env
 
-#### env-18 · One progress file per repo
-- stage: planned
+#### env-ci-required · Make "CI / check" required on main (owner, GitHub settings)
+- stage: brainstorm
 - turn: day
-- issue: #18
-- spec: ~/night-queue/docs/specs/2026-12-07-progress-file-design.md (night-queue repo)
-- plan: ~/night-queue/docs/plans/2026-12-07-progress-file.md (night-queue repo)
-- branch: feat/progress-file
-- worktree: .claude/worktrees/progress-file
-
-#### env-ci-agent-pointer · CI on pull requests and root agent pointer (retro 07/12)
-- stage: pr-open
-- turn: day
-- branch: feat/ci-pull-requests, feat/root-agent-pointer
-- worktree: .claude/worktrees/ci, .claude/worktrees/pointer
-- pr: #16, #17
-- question: Merge both; then make "CI / check" a required status check on main, with "Do not allow bypassing" off so progress pushes still work.
+- question: Settings → Branches: require "CI / check" on main, with "Do not allow bypassing" off so progress pushes still work.
 
 #### env-8 · Access setup: OAuth origin, test user, Drive folder (owner, by hand)
 - stage: brainstorm
@@ -79,7 +56,7 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - turn: day
 - branch: feat/casa-totora
 - pr: #19
-- question: Merge PR #19 (merging deploys). Hostel photos are placeholders; check the room order.
+- question: Owner picks option A or B on the canvas https://claude.ai/artifact/VeftKnwQoa8W4zUcwr3baH (and the room 1/2/3 photos; is the Huanchaco photo OK?); then build it in PR #19. Handoff: /tmp/casa-totora-handoff/ (local).
 
 #### landing-12 · Restyle the landing with the Marejada theme
 - stage: brainstorm
@@ -105,3 +82,11 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 21:31 · env-18 · brainstorm done: one progress file per repo, the central queue goes away, direct progress pushes to main; spec approved (owner chose: CI check may be bypassed for progress pushes)
 - 2026-12-07 21:33 · env-18 · plan written (3 tasks; Task 2 waits for this PR's merge)
 - 2026-12-07 21:37 · env-18 · progress file built from the queue
+- 2026-12-07 21:41 · env-18 · pushed, PR #20 opened (base feat/root-agent-pointer)
+- 2026-12-07 21:41 · landing-casa-totora · Airbnb photos and new hero pushed to PR #19 (5f576f9)
+- 2026-12-07 21:44 · landing-casa-totora · owner: gallery not integrated, not professional; two page options to be drawn in a new thread
+- 2026-12-07 21:59 · landing-casa-totora · two options on one design canvas (A: walk through the house; B: listing with booking panel), desktop + mobile
+- 2026-12-07 22:00 · env-18 · PR #20 merged into feat/root-agent-pointer, then PR #21 brought it to main; done
+- 2026-12-07 22:00 · env-ci-agent-pointer · PRs #16 and #17 merged; done (required check moved to env-ci-required)
+- 2026-12-07 22:00 · sesiones-4 · PR #15 merged; themes on main; done
+- 2026-12-07 22:01 · env-18 · first direct progress push; global rule now points to this file; night runner reads it
