@@ -314,16 +314,16 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
 - Consumes: `rosterFor`, `initPicker`, `pickerOf` (Tasks 4, 6).
 - Produces: footage card pickers carry the selection; the review's tagging picker (Task 8) reads them as its `priority`.
 
-- [ ] **Step 0: Types**: in `FootageCard.astro`, `AudioUploader.astro` and `VideoReview.astro` type the `surfers` prop as `SeedStudent[]` (import the type from `../lib/roster/roster`); in `src/views/DesignCatalog.astro` write `demoStudents` with `satisfies SeedStudent[]`. Run `npm run check` — 0 errors.
-- [ ] **Step 1: Change `lib/audio/page.ts`**:
+- [x] **Step 0: Types**: in `FootageCard.astro`, `AudioUploader.astro` and `VideoReview.astro` type the `surfers` prop as `SeedStudent[]` (import the type from `../lib/roster/roster`); in `src/views/DesignCatalog.astro` write `demoStudents` with `satisfies SeedStudent[]`. Run `npm run check` — 0 errors.
+- [x] **Step 1: Change `lib/audio/page.ts`**:
   - `const { roster, config } = rosterFor()!;` at the top of `init` (non-null: `AudioUploader` runs only inside the non-demo review). A helper `watch(card)` calls `initPicker(card.querySelector<HTMLElement>('[data-student-picker]')!, { roster, config, onChange: footageChanged })`; call it for the first card at startup.
   - `readFootage`: `surfers: pickerOf(card.querySelector('[data-student-picker]')!)?.value() ?? []`.
   - `addCard`: after appending, `watch(card)` and `set` it to the previous card's value (a new card starts with the students of the card above; the first card starts empty).
   - After `show('ready')` in `login()`: `void roster.sync()`.
   - At the start of `uploadGroup` and `uploadFile`: `await roster.sync();` (its failure does not stop the upload: the ids are in the meta, and the student reaches Drive on a later sync).
   - Remove the `[data-footage-surfer]` handling; the picker's own `onChange` replaces the `change` listener for it.
-- [ ] **Step 2: Verify** `npm run check && npm test && npm run build` — all pass; `grep -rn 'data-footage-surfer' src` prints nothing.
-- [ ] **Step 3: Commit** `git commit -m "Pick who was in the water with the student picker"`.
+- [x] **Step 2: Verify** `npm run check && npm test && npm run build` — all pass; `grep -rn 'data-footage-surfer' src` prints nothing.
+- [x] **Step 3: Commit** `git commit -m "Pick who was in the water with the student picker"`.
 
 ### Task 8: Picker in the tagging panel  ·  Sonnet
 
