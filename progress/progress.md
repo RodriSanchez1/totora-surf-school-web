@@ -7,11 +7,12 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### editor
 
 #### editor-6 · Sessions and students in the editor
-- stage: spec-approved
+- stage: planned
 - turn: night
 - issue: #6
 - base: feat/editor-6
 - spec: docs/superpowers/specs/2026-12-07-editor-students-design.md
+- plan: docs/superpowers/plans/2026-12-08-editor-students.md
 - branch: feat/editor-6
 - worktree: .claude/worktrees/editor-6
 
@@ -112,3 +113,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:58 · landing-checks · owner approved the design (node --test, fix the 32 TS errors, check + test in CI); issue #22 opened, plan left for later
 - 2026-12-07 22:59 · env-progress-push · owner OK; progress-push merged into night-queue master (df91b79); done. Deferred minors: a failed fetch ends write_progress instead of using a try (tick.py ignores the result); stale-worktree test should assert its own worktree is gone; a landed push whose follow-up fetch fails returns False
 - 2026-12-08 15:06 · - · owner away: night runner also runs today 15:00-22:30 (NIGHTQ_START, one-off cron line), then the usual 23:00-03:30; first tick started editor-6 plan
+- 2026-12-08 15:20 · editor-6 · night: plan written (9 tasks + final check), one Opus critique round applied (T-key closing the panel while typing, two-tab merge, read-back retry, scoped styles) (de4dbd7)
