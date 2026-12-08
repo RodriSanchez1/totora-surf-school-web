@@ -15,6 +15,7 @@
     "node": ">=24"
   },
   "dependencies": {
+    "@dicebear/adventurer": "^9.4.2",
     "@fontsource/archivo-black": "^5.3.1",
     "@fontsource/bungee": "^5.3.1",
     "@fontsource/bungee-shade": "^5.3.1",
@@ -24,7 +25,6 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@dicebear/collection": "^9.4.2",
     "@dicebear/core": "^9.4.3",
     "@types/node": "^24.19.4",
     "fake-indexeddb": "^6.2.9",
