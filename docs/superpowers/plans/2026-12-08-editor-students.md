@@ -359,12 +359,12 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
 **Files:**
 - Modify: `sesiones/AGENTS.md`, `sesiones/src/data/editor.yaml` (comments only)
 
-- [ ] **Step 1: Edit `sesiones/AGENTS.md`**:
+- [x] **Step 1: Edit `sesiones/AGENTS.md`**:
   - Repo map, under `lib/audio/`: add `lib/roster/  students: pure functions (roster.ts), device and Drive stores, the shared Roster (sync.ts), the picker, avatars`.
   - Recipe "Add a student": first line "Diego adds students from the editor (the picker's «Agregar» line); they live on the device and in `students.json` in the Drive folder." Keep the YAML steps as "To seed students in bulk (developer)", and replace `npm run avatars` wording with: the script draws the same avatar the editor draws in the browser (`src/editor/lib/roster/avatar.ts`).
   - Recipe "Turn on the Drive upload": add a step 7: "The editor writes `students.json` at the root of the folder. With the `drive.file` scope each Google account sees only the files the app created with that account, so one account (the head instructor's) is the expected writer; a second account would start its own `students.json`. Not checked with two real accounts yet." And one line under it: "Known limit: two devices that add the same new name while both are offline make the same id (`ana-2`) and become one student when they sync. Add from one device, or sync before adding."
-- [ ] **Step 2: Edit the `students:` comment in `editor.yaml`**: "Seed list. Students added in the editor live on the device and in students.json in the Drive folder; YAML entries never override a name changed there."
-- [ ] **Step 3: Commit** `git commit -m "Document students in the editor"`.
+- [x] **Step 2: Edit the `students:` comment in `editor.yaml`**: "Seed list. Students added in the editor live on the device and in students.json in the Drive folder; YAML entries never override a name changed there."
+- [x] **Step 3: Commit** `git commit -m "Document students in the editor"`.
 
 ### Final check (main model, not a subagent)
 
