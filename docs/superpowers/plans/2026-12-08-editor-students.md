@@ -68,7 +68,7 @@
     - Empty query (`fold(query) === ''`, so blanks count as empty): every selected student (in `selected` order), then `priority` ones not selected, then the rest by most recent of `added` and `used[id]`, descending, ties by `name` (`localeCompare(…, 'es')`; all YAML students share `SEED_TIME`), until `shown.length >= RECENT_LIMIT`. `canAdd: false`.
     - With a query (`q = fold(query)`): first the *close* ones (`fold(name) === q`, or one of `fold(name)`/`q` starts with the other), then the rest whose `fold(name)` includes `q`; within each group selected first, then `name` by `localeCompare(…, 'es')`; at most `MATCH_LIMIT`. `canAdd` is true unless some name equals the trimmed query ignoring case only (`toLocaleLowerCase('es')`), so "Aná" can still be added next to "Ana" but "ana" cannot.
 
-- [ ] **Step 1: Write the failing tests** in `src/editor/tests/roster.test.ts`:
+- [x] **Step 1: Write the failing tests** in `src/editor/tests/roster.test.ts`:
 
 ```ts
 const at = (s: string) => `2026-12-0${s}T10:00:00.000Z`;
@@ -145,10 +145,10 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
 });
 ```
 
-- [ ] **Step 2: Run** `npx vitest run src/editor/tests/roster.test.ts` — expected: FAIL (module not found).
-- [ ] **Step 3: Implement** `src/editor/lib/accents.ts` (no imports; `export const ACCENTS = ['red', 'sky', 'yellow', 'green', 'pink'] as const;` with its doc comment moved from `config.ts`), change `config.ts` to `import { ACCENTS } from './lib/accents'; export { ACCENTS };`, then `roster.ts` with the signatures above. `roster.ts` imports only `../accents`.
-- [ ] **Step 4: Run** `npx vitest run src/editor/tests/roster.test.ts && npm run check` — expected: PASS, 0 errors.
-- [ ] **Step 5: Commit** `git add src/editor/lib/accents.ts src/editor/config.ts src/editor/lib/roster/roster.ts src/editor/tests/roster.test.ts && git commit -m "Add the pure roster functions"`
+- [x] **Step 2: Run** `npx vitest run src/editor/tests/roster.test.ts` — expected: FAIL (module not found).
+- [x] **Step 3: Implement** `src/editor/lib/accents.ts` (no imports; `export const ACCENTS = ['red', 'sky', 'yellow', 'green', 'pink'] as const;` with its doc comment moved from `config.ts`), change `config.ts` to `import { ACCENTS } from './lib/accents'; export { ACCENTS };`, then `roster.ts` with the signatures above. `roster.ts` imports only `../accents`.
+- [x] **Step 4: Run** `npx vitest run src/editor/tests/roster.test.ts && npm run check` — expected: PASS, 0 errors.
+- [x] **Step 5: Commit** `git add src/editor/lib/accents.ts src/editor/config.ts src/editor/lib/roster/roster.ts src/editor/tests/roster.test.ts && git commit -m "Add the pure roster functions"`
 
 ### Task 2: Device store  ·  Sonnet
 
