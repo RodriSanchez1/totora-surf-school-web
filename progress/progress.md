@@ -45,11 +45,14 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### env
 
 #### env-progress-push · Safe progress pushes: a throwaway worktree per write
-- stage: planned
+- stage: executed
 - turn: day
 - handoff: progress/tasks/env-guardrails.md
 - spec: ~/night-queue/docs/specs/2026-12-07-progress-push-design.md
 - plan: ~/night-queue/docs/plans/2026-12-07-progress-push.md
+- branch: progress-push (in ~/night-queue, local)
+- worktree: /home/rodri/night-queue-wt/progress-push
+- question: Merge branch progress-push into ~/night-queue master (tests 44 OK, reviewed; 3 minor findings deferred in .superpowers/sdd/2026-12-07-progress-push/progress.md). Rule 3 and the night-run skill are already live.
 
 #### env-ci-required · Make "CI / check" required on main (owner, GitHub settings)
 - stage: brainstorm
@@ -65,10 +68,12 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### landing
 
 #### landing-checks · Type and translation checks for the landing in CI
-- stage: brainstorm
+- stage: spec-approved
 - turn: day
 - handoff: progress/tasks/env-guardrails.md
-- question: Brainstorm open point in the handoff (which test runner).
+- question: Next: write the plan from issue #22 (node --test, no new deps).
+- issue: #22
+- spec: issue #22 (design in the body)
 
 #### landing-12 · Restyle the landing with the Marejada theme
 - stage: brainstorm
@@ -113,3 +118,5 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:44 · editor-11 · owner has a raw drone clip (DJI_20250908163746_0002_D.MP4, Downloads)
 - 2026-12-07 22:50 · env-progress-push · owner chose the small version: no script, a throwaway worktree per write (rule 3 + nightq write_progress); spec in night-queue (d2eb853)
 - 2026-12-07 22:51 · env-progress-push · plan written: 2 tasks (write_progress + tests; rule, skill, spec, retire shared worktree) (8fed165)
+- 2026-12-07 22:58 · env-progress-push · built: write_progress in a throwaway worktree + tests (0de5e87); rule 3, night-run §6, spec updated; review found bare git commands in the rule, fixed with git -C + path guard (df91b79); totora's shared worktree removed
+- 2026-12-07 22:58 · landing-checks · owner approved the design (node --test, fix the 32 TS errors, check + test in CI); issue #22 opened, plan left for later
