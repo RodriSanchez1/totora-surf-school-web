@@ -1,7 +1,8 @@
 ---
-import '@fontsource/inter/400.css';
-import '@fontsource/inter/700.css';
 import '../styles/tokens.css';
+// Every theme's tokens, each scoped by :root[data-theme]. The browser downloads only the fonts the page uses,
+// so a page fetches only its own theme's fonts.
+import.meta.glob('../styles/themes/*.css', { eager: true });
 import '../styles/global.css';
 import SiteHeader from './SiteHeader.astro';
 import { t, type Lang } from '../lib/i18n';
@@ -16,14 +17,17 @@ interface Props {
   langSwitch?: boolean;
   /** App shell: fills the screen (100dvh), no footer and no page scroll. For tools like the editor. */
   app?: boolean;
+  /** Theme id (src/styles/themes/registry.ts). Default: the site's theme in src/data/site.yaml. */
+  theme?: string;
 }
 
 const { title, lang, description, langSwitch = true, app = false } = Astro.props;
 const site = await loadSite();
+const theme = Astro.props.theme ?? site.theme;
 ---
 
 <!doctype html>
-<html lang={t(lang, 'site.htmlLang')}>
+<html lang={t(lang, 'site.htmlLang')} data-theme={theme}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content={app ? 'width=device-width, initial-scale=1, viewport-fit=cover' : 'width=device-width, initial-scale=1'} />

@@ -1,0 +1,31 @@
+/*
+ * Desplayado: a surf poster. Bungee Shade titles, Bungee heads and buttons, Archivo Black data, system body,
+ * uppercase heads, 8 px corners, hard ink shadow, flat header band. Origin: surftriplapedre (the La Pedrera surftrip).
+ * Sets every token in THEME_TOKENS (registry.ts); colours stay the project's palette (tokens.css).
+ */
+@import '@fontsource/bungee';
+@import '@fontsource/bungee-shade';
+@import '@fontsource/archivo-black';
+
+:root[data-theme='desplayado'] {
+  /* Type */
+  --font-display: 'Bungee Shade', 'Bungee', system-ui, sans-serif;
+  --font-head: 'Bungee', system-ui, sans-serif;
+  --font-strong: 'Archivo Black', system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --head-case: uppercase;
+  --head-tracking: 0.06em;
+  --h3-size: 15px;
+
+  /* Shape */
+  --border-w: 3px;
+  --radius: 8px;
+  --radius-control: var(--radius);
+  --shadow-d: 4px;
+
+  /* Header band: flat */
+  --band-pattern: none;
+  --band-border-w: 0px;
+  --band-pad: var(--s-3);
+  --brand-size: 15px;
+}

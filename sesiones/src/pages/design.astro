@@ -1,0 +1,13 @@
+---
+/** Design system catalog in the site's theme. /design/themes/<id>/ renders the same view in every registered theme. */
+import BaseLayout from '../components/BaseLayout.astro';
+import DesignCatalog from '../views/DesignCatalog.astro';
+import { loadSite } from '../lib/site';
+import { themeById } from '../styles/themes/registry';
+
+const site = await loadSite();
+---
+
+<BaseLayout title={`Design system · ${site.name}`} lang="es" langSwitch={false}>
+  <DesignCatalog theme={themeById(site.theme)} />
+</BaseLayout>
