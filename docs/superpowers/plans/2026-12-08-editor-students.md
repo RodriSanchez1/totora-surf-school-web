@@ -232,7 +232,7 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
   - `interface RosterConfig { seed: SeedStudent[]; avatarFiles: string[]; base: string; folderId?: string; clientId?: string }`
   - `rosterFor(doc: Document = document): { roster: Roster; config: RosterConfig } | null` — reads `JSON.parse(doc.querySelector('[data-roster]')?.dataset.roster)` once per page and memoizes; `null` without the attribute. Builds `device: openDeviceRoster()`, and with `folderId` + `clientId` a `DriveRoster` over `googleAccount(clientId)` (deps like `lib/review/page.ts` lines 155–160) and `signedIn: () => account.hasToken()`. Also calls `sync()` on the window `online` event when `signedIn()`.
 
-- [ ] **Step 1: Write the failing tests**. Helpers in the test file: `class FakeDrive implements RosterStore { file: Student[] = []; loads = 0; saves = 0; fail = false; error?: Error; gate?: Promise<void>; afterSave?: () => void }` (`load` awaits `gate` when set, throws `error` when set, throws `new TypeError('Failed to fetch')` when `fail`; `save` calls `afterSave` once, then clears it); `let signed = true`; a clock `now` returning `at('5')`, `at('6')`… in order.
+- [x] **Step 1: Write the failing tests**. Helpers in the test file: `class FakeDrive implements RosterStore { file: Student[] = []; loads = 0; saves = 0; fail = false; error?: Error; gate?: Promise<void>; afterSave?: () => void }` (`load` awaits `gate` when set, throws `error` when set, throws `new TypeError('Failed to fetch')` when `fail`; `save` calls `afterSave` once, then clears it); `let signed = true`; a clock `now` returning `at('5')`, `at('6')`… in order.
   - `starts with the YAML students and adds the device copy when ready`.
   - `adds on the device at once, marks pending, writes Drive when signed in`: `await roster.add('Ana')`; `device.load()` has Ana; `await roster.sync()` → `true`; `drive.file` has Ana; `isPending()` false; `device.pending()` false.
   - `keeps a student added offline pending until a sync succeeds`: `drive.fail = true`; add; `await roster.sync()` → `false`; `isPending()` true; `drive.fail = false`; `sync()` → `true`; Drive has the student.
@@ -244,10 +244,10 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
   - `does not overwrite a students.json it cannot read`: `drive.error = new RosterFormatError('x')`; `sync()` → `false`; `drive.saves === 0`.
   - `renames everywhere`: add, sync, rename; sync; Drive has the new name with the same id.
   - `falls back to memory when IndexedDB cannot open`: `device: Promise.reject(new Error('blocked'))`; `await ready`; `add('Ana')` works.
-- [ ] **Step 2: Run** `npx vitest run src/editor/tests/roster-sync.test.ts` — expected: FAIL.
-- [ ] **Step 3: Implement** `hasToken` in `google.ts` and `sync.ts`.
-- [ ] **Step 4: Run** `npx vitest run src/editor/tests/roster-sync.test.ts && npm run check` — expected: PASS, 0 errors.
-- [ ] **Step 5: Commit** `git commit -m "Share one roster across the page and sync it with Drive"`.
+- [x] **Step 2: Run** `npx vitest run src/editor/tests/roster-sync.test.ts` — expected: FAIL.
+- [x] **Step 3: Implement** `hasToken` in `google.ts` and `sync.ts`.
+- [x] **Step 4: Run** `npx vitest run src/editor/tests/roster-sync.test.ts && npm run check` — expected: PASS, 0 errors.
+- [x] **Step 5: Commit** `git commit -m "Share one roster across the page and sync it with Drive"`.
 
 ### Task 5: Avatars drawn in the browser  ·  Sonnet
 
