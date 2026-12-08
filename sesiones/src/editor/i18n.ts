@@ -94,6 +94,7 @@ const es = {
   'review.filter': 'Filtrar',
   'review.filterAll': 'Todos',
   'review.capturesTitle': 'Capturas',
+  'review.rosterPending': 'Hay alumnos nuevos que todavía no están en Drive.',
   'review.noneFiltered': 'Nada con este filtro.',
   'review.taggedTitle': 'Clips etiquetados',
   'review.deleteTitle': 'Se van a borrar',

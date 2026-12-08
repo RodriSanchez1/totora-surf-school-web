@@ -12,6 +12,7 @@ import type { SeedStudent } from '../lib/roster/roster';
 import type { RosterConfig } from '../lib/roster/sync';
 import AudioUploader from './AudioUploader.astro';
 import Avatar from './Avatar.astro';
+import StudentPicker from './StudentPicker.astro';
 import ReviewKeys from './ReviewKeys.astro';
 import ConfirmDialog from './ConfirmDialog.astro';
 import TourOverlay from './TourOverlay.astro';
@@ -546,17 +547,12 @@ const demoClips = [
     </button>
     <div class="tag-pop" id="tag-pop" data-tag-pop role="group" aria-label={t(lang, 'review.tags')}>
       <p class="pop-title" id="who-title">{t(lang, 'review.whoSurfs')}</p>
-      <div class="surfers" role="group" aria-labelledby="who-title">
-        {
-          surfers.map((s, i) => (
-            <label class="pick" style={`--accent: var(--c-${s.color})`}>
-              <input type="checkbox" class="visually-hidden" value={s.id} data-surfer data-lock checked={demo && i === 0} />
-              <Avatar id={s.id} name="" size="sm" />
-              <span class="pick-name">{s.name}</span>
-            </label>
-          ))
-        }
-      </div>
+      <StudentPicker
+        lang={lang}
+        students={surfers}
+        selected={demo && surfers[0] ? [surfers[0].id] : []}
+        avatarFiles={surfers.map((s) => s.id)}
+      />
       <p class="pop-title kinds-title" id="kind-title">{t(lang, 'review.clipIs')}</p>
       <div class="kinds" role="group" aria-labelledby="kind-title">
         {
@@ -584,21 +580,23 @@ const demoClips = [
         <button type="button" class="filter" data-action="filter" data-filter="all" aria-pressed="true">
           <span class="filter-text">{t(lang, 'review.filterAll')}</span>
         </button>
+        {!demo && <span class="student-filters" data-student-filters />}
         {
-          surfers.map((s) => (
-            <button
-              type="button"
-              class="filter"
-              data-action="filter"
-              data-filter={s.id}
-              aria-pressed="false"
-              title={s.name}
-              aria-label={s.name}
-              style={`--accent: var(--c-${s.color})`}
-            >
-              <Avatar id={s.id} name="" size="sm" />
-            </button>
-          ))
+          demo &&
+            surfers.map((s) => (
+              <button
+                type="button"
+                class="filter"
+                data-action="filter"
+                data-filter={s.id}
+                aria-pressed="false"
+                title={s.name}
+                aria-label={s.name}
+                style={`--accent: var(--c-${s.color})`}
+              >
+                <Avatar id={s.id} name="" size="sm" />
+              </button>
+            ))
         }
         {
           kinds.map((k) => (
@@ -692,6 +690,9 @@ const demoClips = [
     {
       audio && (
         <div class="outbox-foot">
+          <p class="help" data-roster-pending hidden>
+            {t(lang, 'review.rosterPending')}
+          </p>
           <button type="button" class="btn primary" data-action="finish" data-lock>
             <span aria-hidden="true">⬆</span> <span data-upload-label>{demo ? t(lang, 'review.uploadAndDeleteOne') : t(lang, 'review.upload')}</span>
           </button>
@@ -1750,7 +1751,6 @@ const demoClips = [
     padding-top: var(--s-2);
     border-top: 2px solid var(--c-ink);
   }
-  .surfers,
   .kinds {
     display: flex;
     flex-wrap: wrap;
@@ -1845,7 +1845,10 @@ const demoClips = [
     flex-wrap: wrap;
     gap: var(--s-1);
   }
-  .filter {
+  .student-filters {
+    display: contents;
+  }
+  .filters :global(.filter) {
     display: inline-flex;
     align-items: center;
     min-height: 40px;
@@ -1857,14 +1860,18 @@ const demoClips = [
     font: 13px var(--font-strong);
     cursor: pointer;
   }
-  .filter :global(.avatar) {
+  .filters :global(.filter .avatar) {
     width: 32px;
     height: 32px;
+    flex: none;
+    border-radius: 50%;
+    border: var(--border-w) solid var(--accent, var(--c-yellow));
+    background: var(--c-paper);
   }
-  .filter-text {
+  .filters :global(.filter-text) {
     padding: 0 var(--s-2);
   }
-  .filter[aria-pressed='true'] {
+  .filters :global(.filter[aria-pressed='true']) {
     background: var(--accent, var(--c-yellow));
   }
   .none {
