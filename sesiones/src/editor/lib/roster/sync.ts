@@ -80,7 +80,13 @@ export class Roster {
     return () => this.listeners.delete(listener);
   }
   private emit(): void {
-    for (const l of [...this.listeners]) l();
+    for (const l of [...this.listeners]) {
+      try {
+        l();
+      } catch (e) {
+        console.warn('Roster: a listener failed', e);
+      }
+    }
   }
 
   async add(name: string): Promise<Student> {
@@ -150,17 +156,20 @@ export class Roster {
         }
       }
       const before = this.students;
-      this.students = merge(merged, this.students);
-      await this.device.save(this.students);
-      const unmoved = this.changes === startedAt;
-      // Another tab may have saved on the device since step 1: only clear when Drive has all of it.
-      const covered = sameStudents(merge(merged, await this.device.load()), merged);
       const wasPending = this.pending;
-      if (unmoved && !gaveUp && covered) {
-        this.pending = false;
-        await this.device.setPending(false);
+      this.students = merge(merged, this.students);
+      try {
+        await this.device.save(this.students);
+        // Another tab may have saved on the device since step 1: only clear when Drive has all of it.
+        const covered = sameStudents(merge(merged, await this.device.load()), merged);
+        // Read after the last await: an add during it must keep the roster pending.
+        if (this.changes === startedAt && !gaveUp && covered) {
+          this.pending = false;
+          await this.device.setPending(false);
+        }
+      } finally {
+        if (this.pending !== wasPending || !sameStudents(before, this.students)) this.emit();
       }
-      if (this.pending !== wasPending || !sameStudents(before, this.students)) this.emit();
       return true;
     } catch (e) {
       console.warn('Roster: sync failed', e);
@@ -187,7 +196,14 @@ export function rosterFor(doc: Document = document): { roster: Roster; config: R
     pages.set(doc, null);
     return null;
   }
-  const config = JSON.parse(raw) as RosterConfig;
+  let config: RosterConfig;
+  try {
+    config = JSON.parse(raw) as RosterConfig;
+  } catch (e) {
+    console.warn('Roster: unreadable data-roster attribute', e);
+    pages.set(doc, null);
+    return null;
+  }
   const account = config.folderId && config.clientId ? googleAccount(config.clientId) : null;
   const drive =
     account &&

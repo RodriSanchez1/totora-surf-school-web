@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryDevice } from '../lib/roster/device';
+import { MemoryDevice, type DeviceStore } from '../lib/roster/device';
 import { RosterFormatError, type RosterStore, type SeedStudent, type Student } from '../lib/roster/roster';
 import { Roster } from '../lib/roster/sync';
 
@@ -59,15 +59,24 @@ describe('roster sync', () => {
     expect(names(roster.list()).sort()).toEqual(['Bea', 'Leo']);
   });
 
-  it('adds on the device at once, marks pending, writes Drive when signed in', async () => {
+  it('adds on the device at once and marks pending', async () => {
+    signed = false;
     const roster = make();
     await roster.add('Ana');
     expect(names(await device.load())).toContain('Ana');
     expect(roster.isPending()).toBe(true);
+    expect(await device.pending()).toBe(true);
     expect(await roster.sync()).toBe(true);
     expect(names(drive.file)).toContain('Ana');
     expect(roster.isPending()).toBe(false);
     expect(await device.pending()).toBe(false);
+  });
+
+  it('starts a sync of its own when signed in', async () => {
+    const roster = make();
+    await roster.add('Ana');
+    await vi.waitFor(() => expect(names(drive.file)).toContain('Ana'));
+    await vi.waitFor(() => expect(roster.isPending()).toBe(false));
   });
 
   it('keeps a student added offline pending until a sync succeeds', async () => {
@@ -117,15 +126,18 @@ describe('roster sync', () => {
   });
 
   it('retries once when another device wrote between read and write', async () => {
+    signed = false;
     drive.afterSave = () => (drive.file = [st('leo', 'Leo')]);
     const roster = make();
     await roster.add('Ana');
     expect(await roster.sync()).toBe(true);
+    expect(drive.saves).toBe(2);
     expect(names(drive.file)).toEqual(expect.arrayContaining(['Ana', 'Leo']));
     expect(roster.isPending()).toBe(false);
   });
 
   it('keeps pending when the retry loses the race again', async () => {
+    signed = false;
     drive.afterSave = () => (drive.file = [st('leo', 'Leo')]);
     const roster = make();
     await roster.add('Ana');
@@ -175,6 +187,7 @@ describe('roster sync', () => {
     await roster.rename('bea', 'Bea');
     await roster.rename('nobody', 'X');
     expect(roster.isPending()).toBe(false);
+    expect(await device.load()).toEqual([]);
   });
 
   it('falls back to memory when IndexedDB cannot open', async () => {
@@ -202,5 +215,45 @@ describe('roster sync', () => {
     expect(listener).not.toHaveBeenCalled();
     await flush();
     expect((await device.used()).bea).toBeTruthy();
+  });
+
+  it('keeps pending when a student is added during the final device read', async () => {
+    signed = false;
+    let roster!: Roster;
+    let loads = 0;
+    // The sync's final device read is its second one (step 1 is the first).
+    const wrapped: DeviceStore = {
+      load: async () => {
+        const list = await device.load();
+        if (++loads === 2) await roster.add('Mar');
+        return list;
+      },
+      save: (x) => device.save(x),
+      pending: () => device.pending(),
+      setPending: (p) => device.setPending(p),
+      used: () => device.used(),
+      saveUsed: (u) => device.saveUsed(u),
+    };
+    roster = make(wrapped);
+    await roster.add('Ana');
+    loads = 0;
+    expect(await roster.sync()).toBe(true);
+    expect(roster.isPending()).toBe(true);
+    expect(await device.pending()).toBe(true);
+    expect(await roster.sync()).toBe(true);
+    expect(names(drive.file)).toContain('Mar');
+    expect(roster.isPending()).toBe(false);
+  });
+
+  it('survives a listener that throws', async () => {
+    signed = false;
+    const roster = make();
+    roster.onChange(() => {
+      throw new Error('boom');
+    });
+    await expect(roster.ready).resolves.toBeUndefined();
+    await roster.add('Ana');
+    expect(names(await device.load())).toContain('Ana');
+    expect(await roster.sync()).toBe(true);
   });
 });
