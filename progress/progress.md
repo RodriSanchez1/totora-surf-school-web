@@ -59,7 +59,7 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - turn: day
 - branch: feat/casa-totora
 - pr: #19
-- question: Owner checks option B with the walk-through on https://claude.ai/artifact/VeftKnwQoa8W4zUcwr3baH: which photo is room 1/2/3, keep the Huanchaco photo, and should the shared footer keep "& Hostel"? Then build it in PR #19. Handoff: /tmp/casa-totora-handoff/ (local).
+- question: Test PR #19 (Vercel preview) and merge: check the room 1/2/3 photos against the listings; footer still says "& Hostel" (site-wide). Merging deploys.
 
 #### landing-12 · Restyle the landing with the Marejada theme
 - stage: brainstorm
@@ -97,3 +97,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:09 · landing-casa-totora · owner picked B plus A's "Recorre la casa"; no hostel mention on the page; facts row removed; canvas updated
 - 2026-12-07 22:20 · editor-6 · spec approved: roster in students.json on Drive + device copy, student picker with add (53e5982); turn: night
 - 2026-12-07 22:33 · editor-6 · branch and worktree set (the worktree already exists, so the night run reuses it)
+- 2026-12-07 22:33 · landing-casa-totora · option B with the walk-through built and pushed to PR #19 (f0811e6)
