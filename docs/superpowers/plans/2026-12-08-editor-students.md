@@ -164,16 +164,16 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
   - `openDeviceRoster(idb: IDBFactory = indexedDB): Promise<DeviceStore>` — database `video-editor-roster`, version 1, one object store `kv` with keys `students`, `pending`, `used`. Same open pattern as `lib/review/store.ts` (`onblocked` rejects, `onversionchange` closes). `load()` of an empty database → `[]`; `pending()` → `false`; `used()` → `{}`.
   - `save(students)` stores `merge(stored, students)` (read and put in one `readwrite` transaction), never the bare list, so another tab's students survive. `saveUsed(used)` likewise stores `{ ...stored, ...used }`. `MemoryDevice` does the same.
 
-- [ ] **Step 1: Write the failing tests** (fresh `FakeIDBFactory` per test, as in `tests/store.test.ts`), run for both `openDeviceRoster(fresh())` and `new MemoryDevice()` with `describe.each`:
+- [x] **Step 1: Write the failing tests** (fresh `FakeIDBFactory` per test, as in `tests/store.test.ts`), run for both `openDeviceRoster(fresh())` and `new MemoryDevice()` with `describe.each`:
   - `starts empty`: `load()` → `[]`, `pending()` → `false`, `used()` → `{}`.
   - `keeps students, the pending mark and the used times`: save `[st('ana','Ana')]`, `setPending(true)`, `saveUsed({ ana: at('2') })`; read back equal.
   - `keeps unknown fields`: a student with `level: 'x'` round-trips.
   - `merges instead of overwriting`: `save([ana])` then `save([leo])` → `load()` has both; `saveUsed({ ana })` then `saveUsed({ leo })` → both kept.
   - For IndexedDB only: `survives reopening the same database` — save with one `openDeviceRoster(idb)`, read with a second on the same `idb`.
-- [ ] **Step 2: Run** `npx vitest run src/editor/tests/roster-device.test.ts` — expected: FAIL.
-- [ ] **Step 3: Implement** `device.ts`.
-- [ ] **Step 4: Run** the same command — expected: PASS.
-- [ ] **Step 5: Commit** `git commit -m "Keep the roster on the device"` (the two files).
+- [x] **Step 2: Run** `npx vitest run src/editor/tests/roster-device.test.ts` — expected: FAIL.
+- [x] **Step 3: Implement** `device.ts`.
+- [x] **Step 4: Run** the same command — expected: PASS.
+- [x] **Step 5: Commit** `git commit -m "Keep the roster on the device"` (the two files).
 
 ### Task 3: Drive store  ·  Sonnet
 
