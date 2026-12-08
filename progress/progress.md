@@ -12,6 +12,8 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - issue: #6
 - base: feat/editor-6
 - spec: docs/superpowers/specs/2026-12-07-editor-students-design.md
+- branch: feat/editor-6
+- worktree: .claude/worktrees/editor-6
 
 #### editor-7 · Split clips by student for the pendrive
 - stage: brainstorm
@@ -94,3 +96,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:02 · - · night runner armed: cron in WSL every 30 min, 23:00-03:30; takes blocks with turn: night
 - 2026-12-07 22:09 · landing-casa-totora · owner picked B plus A's "Recorre la casa"; no hostel mention on the page; facts row removed; canvas updated
 - 2026-12-07 22:20 · editor-6 · spec approved: roster in students.json on Drive + device copy, student picker with add (53e5982); turn: night
+- 2026-12-07 22:33 · editor-6 · branch and worktree set (the worktree already exists, so the night run reuses it)
