@@ -45,6 +45,10 @@ describe('DriveRoster', () => {
     const q = new URL(f.calls[0].url).searchParams.get('q')!;
     expect(q).toContain("name = 'students.json'");
     expect(q).toContain("'folder1' in parents");
+    expect(q).toContain('trashed = false');
+    const params = new URL(f.calls[0].url).searchParams;
+    expect(params.get('fields')).toBe('files(id)');
+    expect(params.get('orderBy')).toBe('createdTime');
   });
 
   it('reads the file it finds', async () => {
@@ -61,6 +65,7 @@ describe('DriveRoster', () => {
     expect(JSON.parse(String(f.calls[1].init.body)).parents).toEqual(['folder1']);
     expect(f.calls[2].url).toBe(`${MEDIA_URL}/new?uploadType=media`);
     expect(f.calls[2].init.method).toBe('PATCH');
+    expect((f.calls[2].init.headers as Record<string, string>)['Content-Type']).toBe('application/json; charset=UTF-8');
     expect(JSON.parse(String(f.calls[2].init.body)).students).toEqual(students);
   });
 
@@ -86,5 +91,29 @@ describe('DriveRoster', () => {
   it('does not swallow a broken file', async () => {
     const f = fakeFetch([json({ files: [{ id: 'f1' }] }), text('{nope')]);
     await expect(new DriveRoster(deps(f), 'folder1').load()).rejects.toBeInstanceOf(RosterFormatError);
+  });
+
+  it('never writes over a file it could not read', async () => {
+    const broken = [json({ files: [{ id: 'f1' }] }), text('{nope')];
+    const f = fakeFetch([...broken, ...broken]);
+    const roster = new DriveRoster(deps(f), 'folder1');
+    await expect(roster.load()).rejects.toBeInstanceOf(RosterFormatError);
+    await expect(roster.save([student('ana', 'Ana')])).rejects.toBeInstanceOf(RosterFormatError);
+    expect(f.calls).toHaveLength(4);
+    expect(f.calls.some((c) => c.init.method === 'PATCH' || c.init.method === 'POST')).toBe(false);
+  });
+
+  it('reads the file before a save without a load', async () => {
+    const f = fakeFetch([
+      json({ files: [{ id: 'f1' }] }),
+      text(JSON.stringify({ version: 2, extra: 1, students: [] })),
+      json({}),
+    ]);
+    await new DriveRoster(deps(f), 'folder1').save([student('ana', 'Ana')]);
+    expect(f.calls).toHaveLength(3);
+    expect(f.calls[2].url).toBe(`${MEDIA_URL}/f1?uploadType=media`);
+    const body = JSON.parse(String(f.calls[2].init.body));
+    expect(body.version).toBe(2);
+    expect(body.extra).toBe(1);
   });
 });
