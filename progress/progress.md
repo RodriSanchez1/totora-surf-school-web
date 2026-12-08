@@ -66,13 +66,6 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - handoff: progress/tasks/env-guardrails.md
 - question: Brainstorm open point in the handoff (which test runner).
 
-#### landing-casa-totora · Casa Totora page and Accommodation menu
-- stage: pr-open
-- turn: day
-- branch: feat/casa-totora
-- pr: #19
-- question: Test PR #19 (Vercel preview) and merge: check the room 1/2/3 photos against the listings; footer still says "& Hostel" (site-wide). Merging deploys.
-
 #### landing-12 · Restyle the landing with the Marejada theme
 - stage: brainstorm
 - turn: day
@@ -111,3 +104,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:33 · editor-6 · branch and worktree set (the worktree already exists, so the night run reuses it)
 - 2026-12-07 22:33 · landing-casa-totora · option B with the walk-through built and pushed to PR #19 (f0811e6)
 - 2026-12-07 22:44 · env-progress-push, landing-checks · retro of the Casa Totora thread: a progress commit lost in the shared worktree; landing CI only builds. Owner approved both; handoff written for a new thread
+- 2026-12-07 22:44 · landing-casa-totora · owner merged PR #19 (89bd6e4); done
