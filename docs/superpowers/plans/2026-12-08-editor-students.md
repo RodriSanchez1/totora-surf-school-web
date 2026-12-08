@@ -368,8 +368,8 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
 
 ### Final check (main model, not a subagent)
 
-- [ ] `npm run check && npm test && npm run build` in `sesiones/`, and `npm run build:all` at the repo root — all pass.
-- [ ] Screenshots at 390 px and 1280 px of `/sesiones/design/` (the three picker demos: empty, three, a hundred), `/sesiones/design/themes/desplayado/` and `/sesiones/editor/`; look at each. The editor's tag panel needs clips loaded, so the empty / few / hundred states the spec asks for are shot on the catalog demos (the same component); say so in the PR.
+- [x] `npm run check && npm test && npm run build` in `sesiones/`, and `npm run build:all` at the repo root — all pass.
+- [x] Screenshots at 390 px and 1280 px of `/sesiones/design/` (the three picker demos: empty, three, a hundred), `/sesiones/design/themes/desplayado/` and `/sesiones/editor/`; look at each. The editor's tag panel needs clips loaded, so the empty / few / hundred states the spec asks for are shot on the catalog demos (the same component); say so in the PR.
 
 ## Calls made at night (for the PR)
 
