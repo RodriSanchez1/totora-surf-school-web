@@ -44,11 +44,11 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 
 ### env
 
-#### env-progress-push · Safe progress pushes: one script, a throwaway worktree per call
-- stage: brainstorm
+#### env-progress-push · Safe progress pushes: a throwaway worktree per write
+- stage: spec-approved
 - turn: day
 - handoff: progress/tasks/env-guardrails.md
-- question: Brainstorm open points in the handoff (how the caller hands over the edit).
+- spec: ~/night-queue/docs/specs/2026-12-07-progress-push-design.md
 
 #### env-ci-required · Make "CI / check" required on main (owner, GitHub settings)
 - stage: brainstorm
@@ -110,3 +110,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:44 · landing-casa-totora · owner merged PR #19 (89bd6e4); done
 - 2026-12-07 22:44 · editor-7 · spec approved: archive folder with Alumnos/<name>/<date>/ and Registro/<date>/ (analysis, extras, landscape), archived reviews reopen from split paths (7b1ee46); branch from feat/editor-6, waits for its code; turn: night
 - 2026-12-07 22:44 · editor-11 · owner has a raw drone clip (DJI_20250908163746_0002_D.MP4, Downloads)
+- 2026-12-07 22:50 · env-progress-push · owner chose the small version: no script, a throwaway worktree per write (rule 3 + nightq write_progress); spec in night-queue (d2eb853)
