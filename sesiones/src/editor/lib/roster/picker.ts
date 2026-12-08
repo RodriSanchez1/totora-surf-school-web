@@ -2,6 +2,7 @@
  * The client side of StudentPicker: a search box over the roster, a short list of students to tap,
  * an add line for a new name and a pencil to rename. It never writes the roster except through `Roster`.
  */
+import { format } from '../../i18n';
 import { cleanName, suggest, type Student } from './roster';
 import type { Roster, RosterConfig } from './sync';
 
@@ -39,7 +40,7 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
   const addButton = el.querySelector<HTMLButtonElement>('[data-picker-add]')!;
   const empty = el.querySelector<HTMLElement>('[data-picker-empty]');
   const texts = JSON.parse(el.dataset.texts ?? '{}') as Texts;
-  const fill = (template: string, name: string) => template.replace('{name}', name);
+  const base = o.config.base.replace(/\/$/, '');
 
   // The static first view marks what the page starts with selected.
   const selected = new Set<string>(
@@ -59,7 +60,7 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
     img.className = 'avatar';
     img.alt = '';
     img.width = img.height = 32;
-    if (o.config.avatarFiles.includes(s.id)) img.src = `${o.config.base}/avatars/${s.id}.svg`;
+    if (o.config.avatarFiles.includes(s.id)) img.src = `${base}/avatars/${s.id}.svg`;
     else {
       img.dataset.avatarName = s.name;
       if (avatarUrl) img.src = avatarUrl(s.name);
@@ -87,7 +88,7 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
       pencil.type = 'button';
       pencil.className = 'rename';
       pencil.dataset.rename = s.id;
-      pencil.setAttribute('aria-label', fill(texts.rename, s.name));
+      pencil.setAttribute('aria-label', format(texts.rename, { name: s.name }));
       pencil.textContent = '✎';
       pencil.disabled = disabled;
       li.append(pencil);
@@ -111,12 +112,12 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
     });
     const items = shown.map(item);
     if (!query.value.trim()) {
-      for (const id of selected) if (!o.roster.get(id)) items.unshift(unknownItem(id));
+      for (const id of selected) if (!o.roster.get(id)) items.push(unknownItem(id));
     }
     list.replaceChildren(...items);
     const typed = cleanName(query.value);
     addButton.hidden = !(canAdd && typed);
-    if (typed) addButton.textContent = fill(texts.add, typed);
+    if (typed) addButton.textContent = format(texts.add, { name: typed });
     if (empty) empty.hidden = students.length > 0;
   }
 
@@ -140,28 +141,36 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
     changed();
   }
 
+  let adding = false;
   async function addTyped(): Promise<void> {
     const name = cleanName(query.value);
-    if (!name) return;
-    const student = await o.roster.add(name);
-    selected.add(student.id);
-    o.roster.touch([student.id]);
-    clearQuery();
-    render();
-    changed();
+    if (!name || adding) return;
+    adding = true;
+    try {
+      const student = await o.roster.add(name);
+      selected.add(student.id);
+      o.roster.touch([student.id]);
+      clearQuery();
+      render();
+      changed();
+    } catch (e) {
+      console.warn('Picker: could not add the student', e);
+    } finally {
+      adding = false;
+    }
   }
 
   function startRename(id: string, li: HTMLElement): void {
     const student = o.roster.get(id);
-    const nameEl = li.querySelector<HTMLElement>('.pick-name');
-    if (!student || !nameEl || editing) return;
+    if (!student || editing) return;
     editing = true;
     const input = document.createElement('input');
     input.type = 'text';
     input.className = 'rename-input';
     input.value = student.name;
-    input.setAttribute('aria-label', fill(texts.rename, student.name));
-    nameEl.replaceWith(input);
+    input.setAttribute('aria-label', format(texts.rename, { name: student.name }));
+    for (const child of li.children) (child as HTMLElement).hidden = true;
+    li.append(input);
     input.focus();
     input.select();
     let done = false;
@@ -170,7 +179,7 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
       done = true;
       editing = false;
       const name = cleanName(input.value);
-      if (save && name) void o.roster.rename(id, name);
+      if (save && name) o.roster.rename(id, name).catch((e) => console.warn('Picker: could not rename', e));
       render();
     };
     input.addEventListener('keydown', (e) => {
@@ -184,17 +193,17 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
       }
     });
     input.addEventListener('blur', () => finish(true));
-    input.addEventListener('click', (e) => e.stopPropagation());
   }
 
   query.addEventListener('input', render);
   query.addEventListener('keydown', (e) => {
-    if (e.key !== 'Enter') return;
+    if (e.key !== 'Enter' || !query.value.trim()) return;
+    const next = list.querySelector<HTMLElement>('[data-student][aria-pressed="false"]');
+    if (!next && addButton.hidden) return;
     e.preventDefault();
     e.stopPropagation();
-    const first = list.querySelector<HTMLElement>('[data-student]');
-    if (first) toggle(first.dataset.student!);
-    else if (!addButton.hidden) void addTyped();
+    if (next) toggle(next.dataset.student!);
+    else void addTyped();
   });
   addButton.addEventListener('click', () => void addTyped());
   list.addEventListener('click', (e) => {
@@ -206,10 +215,12 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
   });
 
   o.roster.onChange(render);
-  void import('./avatar').then((m) => {
-    avatarUrl = m.avatarUrl;
-    for (const img of list.querySelectorAll<HTMLImageElement>('img[data-avatar-name]')) img.src = m.avatarUrl(img.dataset.avatarName!);
-  });
+  import('./avatar')
+    .then((m) => {
+      avatarUrl = m.avatarUrl;
+      for (const img of list.querySelectorAll<HTMLImageElement>('img[data-avatar-name]')) img.src = m.avatarUrl(img.dataset.avatarName!);
+    })
+    .catch((e) => console.warn('Picker: could not load the avatars', e));
 
   const picker: Picker = {
     value,
