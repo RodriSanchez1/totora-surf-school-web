@@ -1802,7 +1802,7 @@ export function init(root: HTMLElement): void {
       listToggle.focus();
       return;
     }
-    // T opened the selector and moved the focus onto its first checkbox: T there closes it again.
+    // T closes the selector from its chips; in the student search box T is a letter (Esc closes there).
     if (e.key.toLowerCase() === 't' && !e.altKey && !e.metaKey && !e.ctrlKey && target.closest('[data-tag-pop]') && !target.matches('input[type="search"], input[type="text"]')) {
       e.preventDefault();
       setTags(false);

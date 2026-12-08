@@ -93,14 +93,15 @@ const demo = live ? JSON.stringify({ seed: students, avatarFiles, base }) : unde
     max-height: 40px;
     padding: 2px var(--s-2) 2px 2px;
     border: 2px solid var(--c-ink);
-    border-radius: 999px;
+    border-radius: var(--radius-control);
     background: var(--c-white);
     color: var(--c-ink);
     cursor: pointer;
     font: 13px var(--font-strong);
   }
+  /* Ticked fills with the student's colour, like the global .chip. */
   .student-picker :global(.pick[aria-pressed='true']) {
-    border-color: var(--accent);
+    background: var(--accent);
   }
   .student-picker :global(.pick:disabled) {
     opacity: 0.5;
@@ -136,7 +137,7 @@ const demo = live ? JSON.stringify({ seed: students, avatarFiles, base }) : unde
     justify-self: start;
     padding: var(--s-2) var(--s-3);
     border: 2px dashed var(--c-ink);
-    border-radius: 999px;
+    border-radius: var(--radius-control);
     background: var(--c-white);
     color: var(--c-ink);
     cursor: pointer;

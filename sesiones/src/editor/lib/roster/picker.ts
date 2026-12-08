@@ -203,7 +203,8 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
   query.addEventListener('keydown', (e) => {
     if (e.key !== 'Enter' || !query.value.trim()) return;
     const next = list.querySelector<HTMLElement>('[data-student][aria-pressed="false"]');
-    if (!next && addButton.hidden) return;
+    // Enter adds only when nobody matches: a near match already ticked is not a reason for a second one.
+    if (!next && (addButton.hidden || list.querySelector('[data-student]'))) return;
     e.preventDefault();
     e.stopPropagation();
     if (next) toggle(next.dataset.student!);
