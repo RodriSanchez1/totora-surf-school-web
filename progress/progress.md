@@ -1,0 +1,107 @@
+# Progress
+
+Read this first. `## Pending` is what is left, by category and priority (top first); `## Log` is the record, newest last. Format and rules: `~/.claude/CLAUDE.md`, section "Progress file".
+
+## Pending
+
+### editor
+
+#### editor-6 · Sessions and students in the editor
+- stage: brainstorm
+- turn: day
+- issue: #6
+- question: Where does the student list live (proposal: JSON in the Drive folder, editable from the editor)? Is a session = date + beach + students present? Open in the brainstorm: how a new student gets loaded and by whom.
+
+#### editor-7 · Split clips by student for the pendrive
+- stage: brainstorm
+- turn: day
+- issue: #7
+- question: Move or copy clips (copy only when a clip has several students)? Needs a check that File System Access can move files.
+
+#### editor-11 · Drone videos in the editor
+- stage: brainstorm
+- turn: day
+- issue: #11
+- question: Needs a raw clip from Venegas's drone and which computer he uses.
+
+### sesiones
+
+#### sesiones-4 · Design system: themes Marejada (live) and Desplayado
+- stage: pr-open
+- turn: day
+- issue: #4
+- base: feat/sesiones-base
+- spec: docs/superpowers/specs/2026-12-07-sesiones-design-system-design.md
+- branch: feat/sesiones-design-system, feat/sesiones-base
+- worktree: .claude/worktrees/design-system
+- pr: #14, #15
+- question: Merge PR #15 (brings the themes to main, closes #4). Merging deploys.
+
+#### sesiones-9 · Sessions site: monthly calendar and session pages
+- stage: brainstorm
+- turn: day
+- issue: #9
+
+#### sesiones-10 · Analysis pipeline for Totora (transcription + insights in 3 languages)
+- stage: brainstorm
+- turn: day
+- issue: #10
+
+### env
+
+#### env-18 · One progress file per repo
+- stage: planned
+- turn: day
+- issue: #18
+- spec: ~/night-queue/docs/specs/2026-12-07-progress-file-design.md (night-queue repo)
+- plan: ~/night-queue/docs/plans/2026-12-07-progress-file.md (night-queue repo)
+- branch: feat/progress-file
+- worktree: .claude/worktrees/progress-file
+
+#### env-ci-agent-pointer · CI on pull requests and root agent pointer (retro 07/12)
+- stage: pr-open
+- turn: day
+- branch: feat/ci-pull-requests, feat/root-agent-pointer
+- worktree: .claude/worktrees/ci, .claude/worktrees/pointer
+- pr: #16, #17
+- question: Merge both; then make "CI / check" a required status check on main, with "Do not allow bypassing" off so progress pushes still work.
+
+#### env-8 · Access setup: OAuth origin, test user, Drive folder (owner, by hand)
+- stage: brainstorm
+- turn: day
+- issue: #8
+- question: Owner sets up the Google OAuth origin, Venegas as test user and the shared Drive folder; then fill sesiones/src/data/editor.yaml.
+
+### landing
+
+#### landing-casa-totora · Casa Totora page and Accommodation menu
+- stage: pr-open
+- turn: day
+- branch: feat/casa-totora
+- pr: #19
+- question: Merge PR #19 (merging deploys). Hostel photos are placeholders; check the room order.
+
+#### landing-12 · Restyle the landing with the Marejada theme
+- stage: brainstorm
+- turn: day
+- issue: #12
+- question: Later, after the sessions site ships.
+
+## Log
+
+- 2026-12-07 17:56 · sesiones-3 · sessions base + decoupled editor: spec, plan and 8 tasks built; review 7/8, nice-to-haves fixed (3bc760c)
+- 2026-12-07 18:05 · sesiones-4 · proposal page with 3 directions (265d9a0)
+- 2026-12-07 19:19 · sesiones-3 · pushed, PR #2 opened (closes #3, #5)
+- 2026-12-07 20:30 · sesiones-4 · owner chose Marejada; Desplayado = La Pedrera look; two themes in parallel
+- 2026-12-07 20:42 · sesiones-4 · themes, registry and catalog built, 268 tests pass (7855b1a)
+- 2026-12-07 20:53 · sesiones-4 · pushed, PR #14 opened (base feat/sesiones-base)
+- 2026-12-07 20:56 · sesiones-3 · owner merged PR #2; deploy OK; done
+- 2026-12-07 20:57 · sesiones-4 · owner merged PR #14 into feat/sesiones-base, not main; issue #4 still open
+- 2026-12-07 21:03 · sesiones-4 · PR #15 opened to bring the themes to main
+- 2026-12-07 21:04 · editor-6 · brainstorm started; asked how a new student gets loaded and by whom
+- 2026-12-07 21:10 · env-ci-agent-pointer · PRs #16 and #17 opened
+- 2026-12-07 21:25 · landing-casa-totora · owner's uncommitted Casa Totora work moved off main; owner gave the 4 Airbnb links (house + 3 rooms)
+- 2026-12-07 21:29 · landing-casa-totora · links wired, build OK, PR #19 opened; main fast-forwarded to origin (30b7bad)
+- 2026-12-07 21:31 · env-18 · brainstorm done: one progress file per repo, the central queue goes away, direct progress pushes to main; spec approved (owner chose: CI check may be bypassed for progress pushes)
+- 2026-12-07 21:33 · env-18 · plan written (3 tasks; Task 2 waits for this PR's merge)
+- 2026-12-07 21:37 · env-18 · progress file built from the queue
