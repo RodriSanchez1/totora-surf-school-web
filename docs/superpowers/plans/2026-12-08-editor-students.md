@@ -337,9 +337,9 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
 - Consumes: `rosterFor`, `initPicker`, `pickerOf`, `Picker`, `avatarUrl`.
 - Produces: `filterStudents(state: FolderState): string[]` in `outbox.ts` — every surfer id in any clip's tags (`state.clips`), first appearance order, no duplicates.
 
-- [ ] **Step 1: Write the failing test** in `review-outbox.test.ts`: a state whose clips tag `['leo']`, `['ana', 'leo']`, `[]` → `filterStudents` returns `['leo', 'ana']`.
-- [ ] **Step 2: Run** `npx vitest run src/editor/tests/review-outbox.test.ts` — expected: FAIL; implement `filterStudents`; run again — PASS.
-- [ ] **Step 3: Change `lib/review/page.ts`**:
+- [x] **Step 1: Write the failing test** in `review-outbox.test.ts`: a state whose clips tag `['leo']`, `['ana', 'leo']`, `[]` → `filterStudents` returns `['leo', 'ana']`.
+- [x] **Step 2: Run** `npx vitest run src/editor/tests/review-outbox.test.ts` — expected: FAIL; implement `filterStudents`; run again — PASS.
+- [x] **Step 3: Change `lib/review/page.ts`**:
   - `const { roster, config } = rosterFor()!;` in `init` (non-null: the script runs only on the non-demo review); `const tagPicker = initPicker($('[data-tag-pop] [data-student-picker]'), { roster, config, priority: () => [...document.querySelectorAll('[data-footage-card] [data-student-picker]')].flatMap((el) => pickerOf(el)?.value() ?? []), onChange: tagClip })`.
   - `chips()` goes. In `paintPill` and `tagClip`, the surfer ids are `tagPicker.value()`; in `syncTags`, `tagPicker.set(tags.surfers)`.
   - `surfersOf(ids)` → `ids.map((id) => { const s = roster.get(id); return { name: s?.name ?? id, accent: s ? \`var(--c-${s.color})\` : '' }; })`.
@@ -350,9 +350,9 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
   - `lock(flag)` also calls `tagPicker.setDisabled(flag)`.
   - In `signIn()`, after `verifyAccess`: `void roster.sync()`. In `finish()`, right after `await writes;`: `await roster.sync();` (as in Task 7, a failure does not stop the upload).
   - Remove the `change` listeners on `chips()` (line ~1625); keep the ones on `kindChips()`.
-- [ ] **Step 4: Verify** `npm run check && npm test && npm run build` — all pass; `grep -n 'data-surfer\b\|chips()' src/editor/lib/review/page.ts` prints nothing.
-- [ ] **Step 5: Look at it**: `npm run dev` in the background; `npm run shots -- http://localhost:4321 /tmp/shots-review /sesiones/design/ /sesiones/editor/`; open the PNGs: the demo review's tagging panel shows the picker with Ana selected, the outbox demo still has its filter avatars, and the editor page renders. Stop the dev server.
-- [ ] **Step 6: Commit** `git commit -m "Tag clips with the student picker"`.
+- [x] **Step 4: Verify** `npm run check && npm test && npm run build` — all pass; `grep -n 'data-surfer\b\|chips()' src/editor/lib/review/page.ts` prints nothing.
+- [x] **Step 5: Look at it**: `npm run dev` in the background; `npm run shots -- http://localhost:4321 /tmp/shots-review /sesiones/design/ /sesiones/editor/`; open the PNGs: the demo review's tagging panel shows the picker with Ana selected, the outbox demo still has its filter avatars, and the editor page renders. Stop the dev server.
+- [x] **Step 6: Commit** `git commit -m "Tag clips with the student picker"`.
 
 ### Task 9: Docs  ·  Haiku
 
