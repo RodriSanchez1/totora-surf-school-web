@@ -7,8 +7,9 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### editor
 
 #### editor-6 · Sessions and students in the editor
-- stage: executed
-- turn: night
+- stage: pr-open
+- turn: day
+- pr: #23
 - issue: #6
 - base: feat/editor-6
 - spec: docs/superpowers/specs/2026-12-07-editor-students-design.md
@@ -116,3 +117,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-08 15:20 · editor-6 · night: plan written (9 tasks + final check), one Opus critique round applied (T-key closing the panel while typing, two-tab merge, read-back retry, scoped styles) (de4dbd7)
 - 2026-12-08 20:01 · editor-6 · night: execute resumed after usage limits; Tasks 1-5 of 9 done and pushed (ad12456)
 - 2026-12-08 20:15 · editor-6 · night: executed: Tasks 6-9 + final check done (picker, footage card, tag panel, docs), each reviewed, fixes applied; check/test/build/build:all pass, catalog and editor shots looked at; ledger with deferred minors in the worktree at .superpowers/sdd/ (c943e7e)
+- 2026-12-08 20:38 · editor-6 · night: reviewed (1 Important fixed: ticked students now fill with their colour; Enter adds only when nobody matches; docs), checks pass, PR #23 opened (5da3b54)
