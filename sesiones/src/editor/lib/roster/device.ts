@@ -18,7 +18,7 @@ export class MemoryDevice implements DeviceStore {
   #used: Record<string, string> = {};
 
   async load(): Promise<Student[]> {
-    return this.#students;
+    return [...this.#students];
   }
   async save(students: Student[]): Promise<void> {
     this.#students = merge(this.#students, students);
@@ -30,7 +30,7 @@ export class MemoryDevice implements DeviceStore {
     this.#pending = pending;
   }
   async used(): Promise<Record<string, string>> {
-    return this.#used;
+    return { ...this.#used };
   }
   async saveUsed(used: Record<string, string>): Promise<void> {
     this.#used = { ...this.#used, ...used };
@@ -74,6 +74,8 @@ class IdbDevice implements DeviceStore {
     const tx = this.#db.transaction(KV, 'readwrite');
     const store = tx.objectStore(KV);
     const done = complete(tx);
+    // Handled even when the read fails and `done` is never awaited.
+    done.catch(() => {});
     const stored = (await result(store.get(key))) as T | undefined;
     store.put(next(stored), key);
     await done;

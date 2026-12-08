@@ -49,8 +49,21 @@ describe('device roster (IndexedDB only)', () => {
     const a = await openDeviceRoster(idb);
     await a.save([st('ana', 'Ana')]);
     await a.setPending(true);
+    await a.saveUsed({ ana: at('2') });
     const b = await openDeviceRoster(idb);
     expect(await b.load()).toEqual([st('ana', 'Ana')]);
     expect(await b.pending()).toBe(true);
+    expect(await b.used()).toEqual({ ana: at('2') });
+  });
+  it("two stores on one database keep each other's writes", async () => {
+    const idb = fresh();
+    const a = await openDeviceRoster(idb);
+    const b = await openDeviceRoster(idb);
+    const leo = st('leo', 'Leo', { added: at('2'), updated: at('2') });
+    await Promise.all([a.save([st('ana', 'Ana')]), b.save([leo])]);
+    await Promise.all([a.saveUsed({ ana: at('2') }), b.saveUsed({ leo: at('3') })]);
+    const c = await openDeviceRoster(idb);
+    expect((await c.load()).map((s) => s.id)).toEqual(['ana', 'leo']);
+    expect(await c.used()).toEqual({ ana: at('2'), leo: at('3') });
   });
 });
