@@ -15,17 +15,20 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - branch: feat/editor-6
 - worktree: .claude/worktrees/editor-6
 
-#### editor-7 · Split clips by student for the pendrive
-- stage: brainstorm
-- turn: day
+#### editor-7 · Split clips by student and archive the review
+- stage: spec-approved
+- turn: night
 - issue: #7
-- question: Move or copy clips (copy only when a clip has several students)? Needs a check that File System Access can move files.
+- base: feat/editor-7
+- spec: docs/superpowers/specs/2026-12-07-editor-split-by-student-design.md
+- branch: feat/editor-7
+- worktree: .claude/worktrees/editor-7
 
 #### editor-11 · Drone videos in the editor
 - stage: brainstorm
 - turn: day
 - issue: #11
-- question: Needs a raw clip from Venegas's drone and which computer he uses.
+- question: Raw drone clip available: DJI_20250908163746_0002_D.MP4 in the owner's Windows Downloads. Still open: which computer Diego uses.
 
 ### sesiones
 
@@ -105,3 +108,5 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:33 · landing-casa-totora · option B with the walk-through built and pushed to PR #19 (f0811e6)
 - 2026-12-07 22:44 · env-progress-push, landing-checks · retro of the Casa Totora thread: a progress commit lost in the shared worktree; landing CI only builds. Owner approved both; handoff written for a new thread
 - 2026-12-07 22:44 · landing-casa-totora · owner merged PR #19 (89bd6e4); done
+- 2026-12-07 22:44 · editor-7 · spec approved: archive folder with Alumnos/<name>/<date>/ and Registro/<date>/ (analysis, extras, landscape), archived reviews reopen from split paths (7b1ee46); branch from feat/editor-6, waits for its code; turn: night
+- 2026-12-07 22:44 · editor-11 · owner has a raw drone clip (DJI_20250908163746_0002_D.MP4, Downloads)
