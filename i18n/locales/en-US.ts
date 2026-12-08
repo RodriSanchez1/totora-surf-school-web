@@ -1,6 +1,9 @@
 export const enUS = {
   'nav.about': 'About Us',
+  'nav.accommodation': 'Accommodation',
   'nav.hostel': 'Hostel',
+  'nav.hostelTotora': 'Totora Hostel',
+  'nav.casaTotora': 'Casa Totora',
   'nav.surfSchool': 'Surf School',
   'nav.book': 'Book Now',
 
@@ -27,6 +30,9 @@ export const enUS = {
   'services.trips.desc': 'Organized trips to different spots on the Peruvian coast. Explore world-class waves with local guides.',
   'services.video.title': 'Video & Surf Analysis',
   'services.video.desc': 'Professional service for rapid technical improvement through session recording and personalized feedback.',
+  'services.casaTotora.title': 'Casa Totora',
+  'services.casaTotora.desc': 'Accommodation in a separate building with ensuite rooms and the option to rent the full 3-bedroom house.',
+  'services.casaTotora.cta': 'Learn more',
 
   'testimonials.title': 'Real Experiences',
   'testimonials.subtitle': 'What our surfers say',
@@ -153,6 +159,27 @@ export const enUS = {
   'hostelPage.cta.title': 'Ready for your adventure?',
   'hostelPage.cta.subtitle': 'Book your stay today and secure your spot in paradise.',
   'hostelPage.cta.button': 'Book Now',
+
+  // Casa Totora Page
+  'casaPage.hero.title': 'Casa Totora',
+  'casaPage.hero.subtitle': 'A separate building, more privacy, and booking through Airbnb.',
+  'casaPage.hero.cta': 'Check availability on Airbnb',
+  'casaPage.features.title': 'What makes Casa Totora special',
+  'casaPage.features.subtitle': 'The ideal choice if you want extra comfort or travel with family and friends.',
+  'casaPage.features.independent': 'Located in a separate building from our main hostel.',
+  'casaPage.features.bathroom': 'Rooms with ensuite bathrooms for extra comfort.',
+  'casaPage.features.fullHouse': 'You can also rent the full house with 3 bedrooms.',
+  'casaPage.features.groups': 'Perfect for groups, families, or more private stays.',
+  'casaPage.options.title': 'Stay options',
+  'casaPage.options.subtitle': 'Choose the option that best fits your trip.',
+  'casaPage.options.room.title': 'Ensuite room',
+  'casaPage.options.room.desc': 'Great for couples or travelers who want privacy in a cozy and quiet space.',
+  'casaPage.options.room.cta': 'Room {number}',
+  'casaPage.options.house.title': 'Full house (3 bedrooms)',
+  'casaPage.options.house.desc': 'A great option for group trips to enjoy the entire house with total independence.',
+  'casaPage.options.house.cta': 'Book the full house',
+  'casaPage.booking.note': 'Casa Totora bookings are handled exclusively through Airbnb for a clear and secure experience.',
+  'casaPage.booking.cta': 'Book Casa Totora on Airbnb',
 
   // Surf School Page
   'surfSchoolPage.hero.title': 'Surf School',

@@ -1,6 +1,9 @@
 export const fr = {
   'nav.about': 'À Propos',
+  'nav.accommodation': 'Hébergement',
   'nav.hostel': 'Auberge',
+  'nav.hostelTotora': 'Hostel Totora',
+  'nav.casaTotora': 'Casa Totora',
   'nav.surfSchool': 'École de Surf',
   'nav.book': 'Réserver',
 
@@ -27,6 +30,9 @@ export const fr = {
   'services.trips.desc': 'Voyages organisés sur différents spots de la côte péruvienne. Explorez des vagues de classe mondiale avec des guides locaux.',
   'services.video.title': 'Vidéo et Analyse de Surf',
   'services.video.desc': 'Service professionnel pour une amélioration technique rapide grâce à l\'enregistrement de sessions et un feedback personnalisé.',
+  'services.casaTotora.title': 'Casa Totora',
+  'services.casaTotora.desc': 'Hébergement dans un autre bâtiment avec des chambres avec salle de bain privative et option de louer la maison entière de 3 chambres.',
+  'services.casaTotora.cta': 'En savoir plus',
 
   'testimonials.title': 'Expériences Réelles',
   'testimonials.subtitle': 'Ce que disent nos surfeurs',
@@ -153,6 +159,27 @@ export const fr = {
   'hostelPage.cta.title': 'Prêt pour votre aventure ?',
   'hostelPage.cta.subtitle': 'Réservez votre séjour aujourd\'hui et assurez votre place au paradis.',
   'hostelPage.cta.button': 'Réserver Maintenant',
+
+  // Casa Totora Page
+  'casaPage.hero.title': 'Casa Totora',
+  'casaPage.hero.subtitle': 'Un bâtiment séparé, plus d\'intimité et réservation via Airbnb.',
+  'casaPage.hero.cta': 'Voir la disponibilité sur Airbnb',
+  'casaPage.features.title': 'Ce qui rend Casa Totora unique',
+  'casaPage.features.subtitle': 'Le choix idéal si vous recherchez plus de confort ou voyagez en famille et entre amis.',
+  'casaPage.features.independent': 'Située dans un bâtiment indépendant de notre auberge principale.',
+  'casaPage.features.bathroom': 'Chambres avec salle de bain privative pour plus de confort.',
+  'casaPage.features.fullHouse': 'Vous pouvez aussi louer la maison complète avec 3 chambres.',
+  'casaPage.features.groups': 'Parfaite pour les groupes, les familles ou des séjours plus privés.',
+  'casaPage.options.title': 'Options de séjour',
+  'casaPage.options.subtitle': 'Choisissez l\'option qui correspond le mieux à votre voyage.',
+  'casaPage.options.room.title': 'Chambre avec salle de bain privative',
+  'casaPage.options.room.desc': 'Idéal pour les couples ou les voyageurs qui recherchent plus d\'intimité dans un espace confortable et calme.',
+  'casaPage.options.room.cta': 'Chambre {number}',
+  'casaPage.options.house.title': 'Maison complète (3 chambres)',
+  'casaPage.options.house.desc': 'Une excellente option pour voyager en groupe et profiter de toute la maison en toute indépendance.',
+  'casaPage.options.house.cta': 'Réserver la maison complète',
+  'casaPage.booking.note': 'Les réservations de Casa Totora sont gérées exclusivement via Airbnb pour une expérience claire et sécurisée.',
+  'casaPage.booking.cta': 'Réserver Casa Totora sur Airbnb',
 
   // Surf School Page
   'surfSchoolPage.hero.title': 'École de Surf',

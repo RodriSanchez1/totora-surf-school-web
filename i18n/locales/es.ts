@@ -1,6 +1,9 @@
 export const es = {
   'nav.about': 'Quiénes Somos',
+  'nav.accommodation': 'Alojamiento',
   'nav.hostel': 'Hostel',
+  'nav.hostelTotora': 'Hostel Totora',
+  'nav.casaTotora': 'Casa Totora',
   'nav.surfSchool': 'Escuela de Surf',
   'nav.book': 'Reserva Ahora',
 
@@ -27,6 +30,9 @@ export const es = {
   'services.trips.desc': 'Viajes organizados a diferentes spots de la costa peruana. Explora olas de clase mundial con guías locales.',
   'services.video.title': 'Videos y Surf Análisis',
   'services.video.desc': 'Servicio profesional para una mejora técnica rápida mediante grabación de sesiones y feedback personalizado.',
+  'services.casaTotora.title': 'Casa Totora',
+  'services.casaTotora.desc': 'Alojamiento en otro edificio con habitaciones con baño incluido y opción de alquilar la casa completa de 3 habitaciones.',
+  'services.casaTotora.cta': 'Ver más',
 
   'testimonials.title': 'Experiencias Reales',
   'testimonials.subtitle': 'Lo que dicen nuestros surfistas',
@@ -153,6 +159,27 @@ export const es = {
   'hostelPage.cta.title': '¿Listo para tu aventura?',
   'hostelPage.cta.subtitle': 'Reserva tu estadía hoy y asegura tu lugar en el paraíso.',
   'hostelPage.cta.button': 'Reservar Ahora',
+
+  // Casa Totora Page
+  'casaPage.hero.title': 'Casa Totora',
+  'casaPage.hero.subtitle': 'Otro edificio, más privacidad y reserva mediante Airbnb.',
+  'casaPage.hero.cta': 'Ver disponibilidad en Airbnb',
+  'casaPage.features.title': 'Qué hace única a Casa Totora',
+  'casaPage.features.subtitle': 'La opción ideal si buscas mayor comodidad o vienes con familia y amigos.',
+  'casaPage.features.independent': 'Ubicada en un edificio independiente de nuestro hostel principal.',
+  'casaPage.features.bathroom': 'Habitaciones con baño incluido para mayor comodidad.',
+  'casaPage.features.fullHouse': 'También puedes alquilar la casa completa con 3 habitaciones.',
+  'casaPage.features.groups': 'Perfecta para grupos, familias o estadías más privadas.',
+  'casaPage.options.title': 'Opciones de estadía',
+  'casaPage.options.subtitle': 'Elige la modalidad que mejor se adapte a tu viaje.',
+  'casaPage.options.room.title': 'Habitación con baño incluido',
+  'casaPage.options.room.desc': 'Ideal para parejas o viajeros que prefieren privacidad en un espacio cómodo y tranquilo.',
+  'casaPage.options.room.cta': 'Habitación {number}',
+  'casaPage.options.house.title': 'Casa completa (3 habitaciones)',
+  'casaPage.options.house.desc': 'Una excelente opción para viajar en grupo y disfrutar toda la casa con total independencia.',
+  'casaPage.options.house.cta': 'Reservar la casa completa',
+  'casaPage.booking.note': 'La reserva de Casa Totora se gestiona exclusivamente a través de Airbnb para una experiencia clara y segura.',
+  'casaPage.booking.cta': 'Reservar Casa Totora en Airbnb',
   // Surf School Page
   'surfSchoolPage.hero.title': 'Escuela de Surf',
   'surfSchoolPage.hero.subtitle': 'Aprende a surfear con los mejores instructores del norte de Perú',
