@@ -41,6 +41,12 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 
 ### env
 
+#### env-progress-push · Safe progress pushes: one script, a throwaway worktree per call
+- stage: brainstorm
+- turn: day
+- handoff: progress/tasks/env-guardrails.md
+- question: Brainstorm open points in the handoff (how the caller hands over the edit).
+
 #### env-ci-required · Make "CI / check" required on main (owner, GitHub settings)
 - stage: brainstorm
 - turn: day
@@ -53,6 +59,12 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - question: Owner sets up the Google OAuth origin, Venegas as test user and the shared Drive folder; then fill sesiones/src/data/editor.yaml.
 
 ### landing
+
+#### landing-checks · Type and translation checks for the landing in CI
+- stage: brainstorm
+- turn: day
+- handoff: progress/tasks/env-guardrails.md
+- question: Brainstorm open point in the handoff (which test runner).
 
 #### landing-casa-totora · Casa Totora page and Accommodation menu
 - stage: pr-open
@@ -98,3 +110,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:20 · editor-6 · spec approved: roster in students.json on Drive + device copy, student picker with add (53e5982); turn: night
 - 2026-12-07 22:33 · editor-6 · branch and worktree set (the worktree already exists, so the night run reuses it)
 - 2026-12-07 22:33 · landing-casa-totora · option B with the walk-through built and pushed to PR #19 (f0811e6)
+- 2026-12-07 22:44 · env-progress-push, landing-checks · retro of the Casa Totora thread: a progress commit lost in the shared worktree; landing CI only builds. Owner approved both; handoff written for a new thread
