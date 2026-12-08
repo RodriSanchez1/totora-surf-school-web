@@ -263,11 +263,11 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
   - `avatarUrl(name: string): string` — `data:image/svg+xml;charset=utf-8,` + `encodeURIComponent(avatarSvg(name))`, memoized by name.
 - Pickers load it with `await import('./avatar')` so DiceBear stays out of the first page load.
 
-- [ ] **Step 1: Write the failing test**: `avatarSvg('Ana')` starts with `<svg`, equals a second call, differs from `avatarSvg('Leo')`; `avatarUrl('Ana')` starts with `data:image/svg+xml`.
-- [ ] **Step 2: Run** `npx vitest run src/editor/tests/roster-avatar.test.ts` — expected: FAIL.
-- [ ] **Step 3: Implement** `avatar.ts`. Dependencies: `npm install @dicebear/core@9.4.3 @dicebear/adventurer@9.4.2` (into `dependencies`), `npm uninstall @dicebear/collection`. In `scripts/avatars.mjs` replace the DiceBear imports and the inline call with `import { avatarSvg } from '../src/editor/lib/roster/avatar.ts';` and `writeFileSync(out, avatarSvg(name))`.
-- [ ] **Step 4: Verify** `npx vitest run src/editor/tests/roster-avatar.test.ts` PASS; and that Node can import it from a script: `node -e "import('./src/editor/lib/roster/avatar.ts').then(m=>process.stdout.write(m.avatarSvg('Ana')))" > /tmp/a.svg` runs without error (Node 24 strips the types). `npm run avatars` prints nothing new with an empty `students` list and exits 0.
-- [ ] **Step 5: Commit** `git commit -m "Draw student avatars in the browser with the build's style"`.
+- [x] **Step 1: Write the failing test**: `avatarSvg('Ana')` starts with `<svg`, equals a second call, differs from `avatarSvg('Leo')`; `avatarUrl('Ana')` starts with `data:image/svg+xml`.
+- [x] **Step 2: Run** `npx vitest run src/editor/tests/roster-avatar.test.ts` — expected: FAIL.
+- [x] **Step 3: Implement** `avatar.ts`. Dependencies: `npm install @dicebear/core@9.4.3 @dicebear/adventurer@9.4.2` (into `dependencies`), `npm uninstall @dicebear/collection`. In `scripts/avatars.mjs` replace the DiceBear imports and the inline call with `import { avatarSvg } from '../src/editor/lib/roster/avatar.ts';` and `writeFileSync(out, avatarSvg(name))`.
+- [x] **Step 4: Verify** `npx vitest run src/editor/tests/roster-avatar.test.ts` PASS; and that Node can import it from a script: `node -e "import('./src/editor/lib/roster/avatar.ts').then(m=>process.stdout.write(m.avatarSvg('Ana')))" > /tmp/a.svg` runs without error (Node 24 strips the types). `npm run avatars` prints nothing new with an empty `students` list and exits 0.
+- [x] **Step 5: Commit** `git commit -m "Draw student avatars in the browser with the build's style"`.
 
 ### Task 6: The student picker  ·  Sonnet
 
