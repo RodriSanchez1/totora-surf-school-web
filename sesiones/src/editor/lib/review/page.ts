@@ -397,7 +397,7 @@ export function init(root: HTMLElement): void {
         img.alt = '';
         img.width = 32;
         img.height = 32;
-        if (config.avatarFiles.includes(id)) img.src = `${config.base}/avatars/${id}.svg`;
+        if (config.avatarFiles.includes(id)) img.src = `${config.base.replace(/\/$/, '')}/avatars/${id}.svg`;
         else if (avatarOf) img.src = avatarOf(name);
         b.append(img);
         return b;
@@ -1683,10 +1683,13 @@ export function init(root: HTMLElement): void {
     if (rosterPending) rosterPending.hidden = !roster.isPending();
   };
   roster.onChange(paintRoster);
-  void import('../roster/avatar').then((m) => {
-    avatarOf = m.avatarUrl;
-    paintFilters();
-  });
+  paintRoster();
+  void import('../roster/avatar')
+    .then((m) => {
+      avatarOf = m.avatarUrl;
+      paintShots();
+    })
+    .catch((e) => console.warn('Review: could not load the avatars', e));
 
   // A disabled select takes no taps, so the label says why it is locked.
   field.addEventListener('click', () => {

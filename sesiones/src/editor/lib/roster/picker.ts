@@ -142,17 +142,21 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
   }
 
   let adding = false;
+  /** Moves on every `set`, so an add in flight can tell the selection was replaced (another clip opened). */
+  let sets = 0;
   async function addTyped(): Promise<void> {
     const name = cleanName(query.value);
     if (!name || adding) return;
     adding = true;
     try {
+      const before = sets;
       const student = await o.roster.add(name);
-      selected.add(student.id);
+      const same = before === sets;
+      if (same) selected.add(student.id);
       o.roster.touch([student.id]);
       clearQuery();
       render();
-      changed();
+      if (same) changed();
     } catch (e) {
       console.warn('Picker: could not add the student', e);
     } finally {
@@ -225,6 +229,7 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
   const picker: Picker = {
     value,
     set(ids) {
+      sets++;
       selected.clear();
       for (const id of ids) selected.add(id);
       render();
