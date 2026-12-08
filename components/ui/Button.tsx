@@ -28,10 +28,15 @@ export const Button: React.FC<ButtonProps> = ({
   const widthClass = fullWidth ? "w-full" : "";
   const combinedClasses = `${baseStyles} ${variants[variant]} ${widthClass} ${className}`;
 
-  // External link
+  // External link (opens in a new tab), or an in-page anchor (#id)
   if (href) {
+    const external = !href.startsWith('#');
     return (
-      <a href={href} className={combinedClasses} target="_blank" rel="noopener noreferrer">
+      <a
+        href={href}
+        className={combinedClasses}
+        {...(external && { target: '_blank', rel: 'noopener noreferrer' })}
+      >
         {children}
       </a>
     );

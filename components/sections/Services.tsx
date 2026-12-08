@@ -1,15 +1,17 @@
 import React from 'react';
-import { Home, Waves, Map, Video } from 'lucide-react';
-import { FormattedMessage, useIntl } from 'react-intl';
+import { Home, Waves, Map, Video, Building2 } from 'lucide-react';
+import { FormattedMessage } from 'react-intl';
+import { Link } from 'react-router-dom';
 
 interface ServiceCardProps {
   icon: React.ReactNode;
   titleId: string;
   descId: string;
   image: string;
+  to?: string;
 }
 
-const ServiceCard: React.FC<ServiceCardProps> = ({ icon, titleId, descId, image }) => (
+const ServiceCard: React.FC<ServiceCardProps> = ({ icon, titleId, descId, image, to }) => (
   <div className="group relative overflow-hidden rounded-2xl shadow-lg transition-all duration-300 hover:shadow-2xl h-96">
     {/* Background Image */}
     <div className="absolute inset-0">
@@ -33,6 +35,14 @@ const ServiceCard: React.FC<ServiceCardProps> = ({ icon, titleId, descId, image 
       <p className="text-gray-100 text-sm md:text-base leading-relaxed">
         <FormattedMessage id={descId} />
       </p>
+      {to && (
+        <Link
+          to={to}
+          className="mt-4 inline-flex items-center text-sm font-semibold text-totora-yellow hover:text-white transition-colors"
+        >
+          <FormattedMessage id="services.casaTotora.cta" />
+        </Link>
+      )}
     </div>
   </div>
 );
@@ -62,6 +72,13 @@ export const Services: React.FC = () => {
       titleId: "services.video.title",
       descId: "services.video.desc",
       image: "/images/diego_roler.webp"
+    },
+    {
+      icon: <Building2 size={24} />,
+      titleId: "services.casaTotora.title",
+      descId: "services.casaTotora.desc",
+      image: "/images/casa-totora/living-room.webp",
+      to: "/casa-totora"
     }
   ];
 
@@ -77,7 +94,7 @@ export const Services: React.FC = () => {
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
           {services.map((service, index) => (
             <ServiceCard key={index} {...service} />
           ))}

@@ -9,6 +9,7 @@ import { Home } from './pages/Home';
 import { AboutPage } from './pages/AboutPage';
 import { HostelPage } from './pages/HostelPage';
 import { SurfSchoolPage } from './pages/SurfSchoolPage';
+import { CasaTotoraPage } from './pages/CasaTotoraPage';
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/about" element={<AboutPage />} />
             <Route path="/hostel" element={<HostelPage />} />
+            <Route path="/casa-totora" element={<CasaTotoraPage />} />
             <Route path="/surf-school" element={<SurfSchoolPage />} />
           </Routes>
           <Footer />
