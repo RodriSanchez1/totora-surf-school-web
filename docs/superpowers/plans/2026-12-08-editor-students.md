@@ -297,11 +297,11 @@ it('suggest with a query: accent- and case-insensitive, close first, add unless 
   - i18n keys (`es`): `'picker.label': 'Buscar alumno'`, `'picker.placeholder': 'Buscar o agregar…'`, `'picker.add': 'Agregar «{name}» como alumno nuevo'`, `'picker.empty': 'Todavía no hay alumnos. Escribí un nombre para agregar el primero.'`, `'picker.rename': 'Cambiar el nombre de {name}'`. Update `'footage.help'` to `'Qué sesiones de surf se miran en la charla y quién estuvo en el agua en cada una.'` (the cards no longer start with everyone ticked, Task 7).
   - Catalog: a "StudentPicker" section with three live demos side by side: empty roster, the three `demoStudents` (one selected), and 100 made-up students built in the page (`Array.from({ length: 100 }, (_, i) => ({ id: \`demo-${i}\`, name: \`${FIRST[i % 10]} ${LAST[Math.floor(i / 10)]}\`, color: ACCENTS[i % 5] }))` with ten first and ten last names, no real people), each with `live="demo"`.
 
-- [ ] **Step 1: Add the i18n keys** and run `npm run check` — expected: 0 errors.
-- [ ] **Step 2: Write `StudentPicker.astro` and `picker.ts`**, then the catalog section.
-- [ ] **Step 3: Verify** `npm run check && npm test && npm run build` — all pass.
-- [ ] **Step 4: Look at it**: `npm run dev` in the background, then `npm run shots -- http://localhost:4321 /tmp/shots-picker /sesiones/design/ /sesiones/design/themes/desplayado/`; open the PNGs. Check: the three demos render at 390 px and 1280 px, the 100-student one shows 8 picks, not 100. Stop the dev server.
-- [ ] **Step 5: Commit** `git commit -m "Add the student picker"`.
+- [x] **Step 1: Add the i18n keys** and run `npm run check` — expected: 0 errors.
+- [x] **Step 2: Write `StudentPicker.astro` and `picker.ts`**, then the catalog section.
+- [x] **Step 3: Verify** `npm run check && npm test && npm run build` — all pass.
+- [x] **Step 4: Look at it**: `npm run dev` in the background, then `npm run shots -- http://localhost:4321 /tmp/shots-picker /sesiones/design/ /sesiones/design/themes/desplayado/`; open the PNGs. Check: the three demos render at 390 px and 1280 px, the 100-student one shows 8 picks, not 100. Stop the dev server.
+- [x] **Step 5: Commit** `git commit -m "Add the student picker"`.
 
 ### Task 7: Picker in the footage card  ·  Sonnet
 
