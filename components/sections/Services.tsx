@@ -77,7 +77,7 @@ export const Services: React.FC = () => {
       icon: <Building2 size={24} />,
       titleId: "services.casaTotora.title",
       descId: "services.casaTotora.desc",
-      image: "/images/hostel/standardroom4.jpg",
+      image: "/images/casa-totora/living-room.webp",
       to: "/casa-totora"
     }
   ];
