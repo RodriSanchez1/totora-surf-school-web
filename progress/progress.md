@@ -56,7 +56,7 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - turn: day
 - branch: feat/casa-totora
 - pr: #19
-- question: Owner picks option A or B on the canvas https://claude.ai/artifact/VeftKnwQoa8W4zUcwr3baH (and the room 1/2/3 photos; is the Huanchaco photo OK?); then build it in PR #19. Handoff: /tmp/casa-totora-handoff/ (local).
+- question: Owner checks option B with the walk-through on https://claude.ai/artifact/VeftKnwQoa8W4zUcwr3baH: which photo is room 1/2/3, keep the Huanchaco photo, and should the shared footer keep "& Hostel"? Then build it in PR #19. Handoff: /tmp/casa-totora-handoff/ (local).
 
 #### landing-12 · Restyle the landing with the Marejada theme
 - stage: brainstorm
@@ -91,3 +91,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-07 22:00 · sesiones-4 · PR #15 merged; themes on main; done
 - 2026-12-07 22:01 · env-18 · first direct progress push; global rule now points to this file; night runner reads it
 - 2026-12-07 22:02 · - · night runner armed: cron in WSL every 30 min, 23:00-03:30; takes blocks with turn: night
+- 2026-12-07 22:09 · landing-casa-totora · owner picked B plus A's "Recorre la casa"; no hostel mention on the page; facts row removed; canvas updated
