@@ -9,6 +9,8 @@ import { ask, confirmIn } from '../confirm';
 import { extensionOfFile, extensionFor, groupOf, timeIn, fileName, metaName } from './filenames';
 import { googleAccount, accountEmail, loadGoogle, LoginError, SIGNED_IN } from './google';
 import { startRecording, recordingFormat, TIMESLICE, type Recorder } from './recorder';
+import { initPicker, pickerOf } from '../roster/picker';
+import { rosterFor } from '../roster/sync';
 import { openStore, type Store, type Recording } from './store';
 import { send, PermissionError, verifyAccess, type Dependencies } from './upload';
 
@@ -37,6 +39,7 @@ interface Download {
 const minutes = (chunks: number) => Math.max(1, Math.round((chunks * TIMESLICE) / 60_000));
 
 export function init(root: HTMLElement): void {
+  const { roster, config } = rosterFor()!;
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const folder = root.dataset.folder!;
   const timeZone = root.dataset.timeZone!;
@@ -102,7 +105,7 @@ export function init(root: HTMLElement): void {
         date: field<HTMLInputElement>('[data-footage-date]').value,
         time: field<HTMLSelectElement>('[data-footage-time]').value as TimeOfDay,
         ...(spot ? { spot } : {}),
-        surfers: [...card.querySelectorAll<HTMLInputElement>('[data-footage-surfer]:checked')].map((i) => i.value),
+        surfers: pickerOf(card.querySelector('[data-student-picker]')!)?.value() ?? [],
       };
     });
   }
@@ -115,12 +118,22 @@ export function init(root: HTMLElement): void {
     write((s) => s.save({ ...r }));
   }
 
+  /** Starts the picker of a card; a change is saved like any other field. */
+  function watch(card: HTMLElement) {
+    initPicker(card.querySelector<HTMLElement>('[data-student-picker]')!, { roster, config, onChange: footageChanged });
+  }
+
   function addCard() {
     const card = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
     const last = [...cards.querySelectorAll<HTMLInputElement>('[data-footage-date]')].pop();
     card.querySelector<HTMLInputElement>('[data-footage-date]')!.value = last?.value ?? dateInput.value;
     card.querySelector<HTMLSelectElement>('[data-footage-time]')!.value = defaultTime(timeIn(timeZone, new Date()));
+    const previous = [...cards.querySelectorAll<HTMLElement>('[data-footage-card]')].pop();
     cards.append(card);
+    watch(card);
+    // A new card starts with the students of the card above.
+    const above = previous && pickerOf(previous.querySelector('[data-student-picker]')!);
+    if (above) pickerOf(card.querySelector('[data-student-picker]')!)!.set(above.value());
     footageChanged();
   }
 
@@ -160,6 +173,7 @@ export function init(root: HTMLElement): void {
       await verifyAccess(deps, folder);
       $('[data-email]').textContent = (await accountEmail(token)) ?? '';
       show('ready');
+      void roster.sync();
     } catch (e) {
       fail(e, () => void login());
     }
@@ -286,6 +300,7 @@ export function init(root: HTMLElement): void {
   };
 
   async function uploadGroup(group: string) {
+    await roster.sync();
     const parts = await partsOf(group);
     // The last part has the latest version of the form. Old recordings have none: no meta file.
     const footage = [...parts].reverse().find((r) => r.footage)?.footage;
@@ -337,6 +352,7 @@ export function init(root: HTMLElement): void {
   async function uploadFile() {
     const p = picked;
     if (!p) return;
+    await roster.sync();
     p.date ??= dateInput.value;
     p.group ??= groupOf(p.date, timeIn(timeZone, new Date()));
     p.footage ??= readFootage();
@@ -522,6 +538,7 @@ export function init(root: HTMLElement): void {
   // --- Startup ---
 
   dateInput.value = todayIn(timeZone);
+  watch(cards.querySelector<HTMLElement>('[data-footage-card]')!);
   cards.querySelector<HTMLInputElement>('[data-footage-date]')!.value = dateInput.value;
   cards.querySelector<HTMLSelectElement>('[data-footage-time]')!.value = defaultTime(timeIn(timeZone, new Date()));
   if (!mime) {

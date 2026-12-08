@@ -6,6 +6,7 @@
  */
 import { format, t, type Lang } from '../i18n';
 import type { State, Texts } from '../lib/audio/page';
+import type { SeedStudent } from '../lib/roster/roster';
 import FootageCard from './FootageCard.astro';
 import ConfirmDialog from './ConfirmDialog.astro';
 
@@ -13,7 +14,7 @@ interface Props {
   lang: Lang;
   timeZone: string;
   spots?: string[];
-  surfers?: { id: string; name: string; color: string }[];
+  surfers?: SeedStudent[];
   audio?: { driveFolder: string; googleClientId: string; contact: string };
   demo?: State;
 }

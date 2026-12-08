@@ -8,6 +8,8 @@
  */
 import { format, t, type Lang } from '../i18n';
 import type { Texts } from '../lib/review/page';
+import type { SeedStudent } from '../lib/roster/roster';
+import type { RosterConfig } from '../lib/roster/sync';
 import AudioUploader from './AudioUploader.astro';
 import Avatar from './Avatar.astro';
 import ReviewKeys from './ReviewKeys.astro';
@@ -20,7 +22,7 @@ interface Props {
   lang: Lang;
   timeZone: string;
   spots?: string[];
-  surfers: { id: string; name: string; color: string }[];
+  surfers: SeedStudent[];
   audio?: { driveFolder: string; googleClientId: string; contact: string };
   demo?: boolean | 'login' | 'pending';
 }
@@ -28,6 +30,13 @@ interface Props {
 const { lang, timeZone, spots = [], surfers, audio, demo: demoProp = false } = Astro.props;
 const gated = audio !== undefined && (demoProp === 'login' || !demoProp);
 const demo = demoProp !== false;
+const rosterConfig: RosterConfig = {
+  seed: surfers,
+  avatarFiles: surfers.map((s) => s.id),
+  base: import.meta.env.BASE_URL,
+  folderId: audio?.driveFolder,
+  clientId: audio?.googleClientId,
+};
 const demoPending = demoProp === 'pending';
 const texts: Texts = {
   reopen: t(lang, 'review.reopen'),
@@ -107,6 +116,7 @@ const demoClips = [
   class="review"
   data-review={!demo ? '' : undefined}
   data-demo={demo ? '' : undefined}
+  data-roster={!demo ? JSON.stringify(rosterConfig) : undefined}
   data-folder={audio?.driveFolder}
   data-client-id={audio?.googleClientId}
   data-time-zone={timeZone}
