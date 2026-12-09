@@ -37,6 +37,7 @@ import { filterStudents, finalLog, outbox, pendingCount, type Filter } from './o
 import {
   afterDiscard,
   afterUpload,
+  allCaptures as allCapturesOf,
   clipTags,
   draftCaptures,
   emptyState,
@@ -411,7 +412,7 @@ export function init(root: HTMLElement): void {
 
   /** Pending and uploaded captures: both can be opened. */
   function allCaptures() {
-    return [...draftCaptures(state), ...uploadedCaptures(state)];
+    return allCapturesOf(state);
   }
 
   function paintStatus() {

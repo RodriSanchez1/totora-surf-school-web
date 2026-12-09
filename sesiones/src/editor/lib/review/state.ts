@@ -28,6 +28,16 @@ export interface Upload {
   clips: Record<string, ClipTags>;
 }
 
+/** A clip that left the folder for the archive. */
+export interface SplitRecord {
+  /** When it was moved (ISO). */
+  at: string;
+  /** Where it went: paths relative to the archive folder, joined with `/`. */
+  to: string[];
+  /** The clip's `lastModified` before it left. */
+  modified: number;
+}
+
 export interface FolderState {
   version: 1;
   /** Tags of each clip, by clip file name. Clips with no tags are left out. */
@@ -36,6 +46,8 @@ export interface FolderState {
   draft: Draft | null;
   /** Reviews already in Drive, oldest first. */
   uploads: Upload[];
+  /** Clips already moved to the archive, by clip file name. Absent in files from before the split. */
+  split?: Record<string, SplitRecord>;
 }
 
 /** The single browser draft from before the folder kept its work: the tags were inside it, or missing. */
@@ -75,6 +87,21 @@ export function draftCaptures(state: FolderState): CaptureEvent[] {
 /** Every uploaded capture, oldest review first. */
 export function uploadedCaptures(state: FolderState): CaptureEvent[] {
   return state.uploads.flatMap((u) => u.captures);
+}
+
+/** Draft captures, then uploaded ones: all can be opened. */
+export function allCaptures(state: FolderState): CaptureEvent[] {
+  return [...draftCaptures(state), ...uploadedCaptures(state)];
+}
+
+/** The same review across reruns: the first upload's group, else the draft's. */
+export function reviewId(state: FolderState): string | null {
+  return state.uploads[0]?.group ?? state.draft?.log.group ?? null;
+}
+
+/** Notes that a clip left for the archive; the tags stay. */
+export function markSplit(state: FolderState, clip: string, record: SplitRecord): FolderState {
+  return { ...state, split: { ...state.split, [clip]: record } };
 }
 
 /** Tags are kept in roster order and CLIP_KINDS order, so comparing the lists in order is enough. */
