@@ -4,6 +4,7 @@
   timeZone: America/Lima
   # Surf spots offered in the footage form. Empty: the instructor types the spot.
   spots: []
+  # Seed list. Students added in the editor live on the device and in students.json in the Drive folder; YAML entries never override a name changed there.
   # Who can be tagged in a clip. color: red | sky | yellow | green | pink. After a change, run `npm run avatars`.
   students: []
   #   - { id: ana, name: Ana, color: sky }

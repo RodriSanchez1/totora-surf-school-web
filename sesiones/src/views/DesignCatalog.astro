@@ -8,11 +8,13 @@ import SiteHeader from '../components/SiteHeader.astro';
 import AudioUploader from '../editor/components/AudioUploader.astro';
 import Avatar from '../editor/components/Avatar.astro';
 import ConfirmDialog from '../editor/components/ConfirmDialog.astro';
+import StudentPicker from '../editor/components/StudentPicker.astro';
 import ReviewKeys from '../editor/components/ReviewKeys.astro';
 import ToolIcon from '../editor/components/ToolIcon.astro';
 import TourOverlay from '../editor/components/TourOverlay.astro';
 import VideoReview from '../editor/components/VideoReview.astro';
 import { ACCENTS } from '../editor/config';
+import type { SeedStudent } from '../editor/lib/roster/roster';
 import { format, t } from '../editor/i18n';
 import { cursorSvg, ICONS, type IconName } from '../editor/lib/review/icons';
 import { checkPairs, parseColors } from '../lib/contrast';
@@ -41,11 +43,18 @@ const shadows = ['--shadow', '--shadow-hover', '--shadow-press'];
 const audioStates = ['login', 'ready', 'recording', 'cut', 'uploading', 'done', 'error'] as const;
 const audioDemo = { driveFolder: 'demo', googleClientId: 'demo.apps.googleusercontent.com', contact: 'el organizador' };
 const demoSpots = ['Playa A', 'Playa B'];
-const demoStudents = [
+const demoStudents: SeedStudent[] = [
   { id: 'demo-ana', name: 'Ana', color: 'sky' },
   { id: 'demo-leo', name: 'Leo', color: 'green' },
   { id: 'demo-mara', name: 'Mara', color: 'pink' },
 ];
+const FIRST = ['Ana', 'Beto', 'Caro', 'Dani', 'Eli', 'Fede', 'Gabi', 'Hugo', 'Inés', 'Juan'];
+const LAST = ['Álvarez', 'Benítez', 'Castro', 'Díaz', 'Espino', 'Flores', 'Gómez', 'Herrera', 'Ibarra', 'Jiménez'];
+const manyStudents: SeedStudent[] = Array.from({ length: 100 }, (_, i) => ({
+  id: `demo-${i}`,
+  name: `${FIRST[i % 10]} ${LAST[Math.floor(i / 10)]}`,
+  color: ACCENTS[i % 5],
+}));
 const toolIcons = Object.keys(ICONS) as IconName[];
 const cursorTools = ['pen', 'arrow', 'freeArrow', 'circle'] as const;
 /** The cursors drawn with the tokens (the editor builds them with the computed colours). */
@@ -244,6 +253,14 @@ const fmt = (r: number) => r.toFixed(2);
       {demoStudents.map((s) => <span style={`--accent: var(--c-${s.color})`}><Avatar id={s.id} name={s.name} size="md" /></span>)}
       <Avatar id="demo-ana" name="Ana" size="sm" />
       <Avatar id="demo-ana" name="Ana" size="lg" />
+    </div>
+
+    <h2 class="section-title">StudentPicker</h2>
+    <p class="state">live demos: an empty roster, three students with one selected, and 100 students (the list shows 8 until you type)</p>
+    <div class="picker-demos">
+      <StudentPicker lang="es" students={[]} live="demo" />
+      <StudentPicker lang="es" students={demoStudents} selected={['demo-leo']} avatarFiles={demoStudents.map((s) => s.id)} live="demo" />
+      <StudentPicker lang="es" students={manyStudents} live="demo" />
     </div>
 
     <h2 class="section-title">AudioUploader</h2>
@@ -459,6 +476,12 @@ const fmt = (r: number) => r.toFixed(2);
     display: block;
     width: 64px;
     height: 64px;
+  }
+  .picker-demos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: var(--s-4);
+    align-items: start;
   }
   .row {
     display: flex;

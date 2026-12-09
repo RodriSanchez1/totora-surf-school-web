@@ -1,0 +1,154 @@
+---
+/**
+ * Picks who is in a clip or a surf session: search, a short list of students, an add line.
+ * The client logic is in src/editor/lib/roster/picker.ts. With `live="demo"` it runs by itself on an in-memory roster
+ * (the design catalog); elsewhere the host page calls `initPicker`.
+ */
+import { format, t, type Lang } from '../i18n';
+import { fromSeed, suggest, type SeedStudent } from '../lib/roster/roster';
+
+interface Props {
+  lang: Lang;
+  students: SeedStudent[];
+  selected?: string[];
+  avatarFiles?: string[];
+  live?: 'demo';
+}
+
+const { lang, students, selected = [], avatarFiles = [], live } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const texts = {
+  add: t(lang, 'picker.add'),
+  rename: t(lang, 'picker.rename'),
+};
+const { shown } = suggest(fromSeed(students), { query: '', selected });
+const demo = live ? JSON.stringify({ seed: students, avatarFiles, base }) : undefined;
+---
+
+<div class="student-picker" data-student-picker data-texts={JSON.stringify(texts)} data-picker-demo={demo}>
+  <input type="search" data-picker-query placeholder={t(lang, 'picker.placeholder')} aria-label={t(lang, 'picker.label')} autocomplete="off" />
+  <ul class="picker-list" data-picker-list>
+    {
+      shown.map((s) => (
+        <li>
+          <button type="button" class="pick" data-student={s.id} aria-pressed={selected.includes(s.id) ? 'true' : 'false'} style={`--accent: var(--c-${s.color})`}>
+            {avatarFiles.includes(s.id) ? <img class="avatar" src={`${base}/avatars/${s.id}.svg`} alt="" width="32" height="32" /> : <img class="avatar" alt="" width="32" height="32" data-avatar-name={s.name} />}
+            <span class="pick-name">{s.name}</span>
+          </button>
+          {selected.includes(s.id) && (
+            <button type="button" class="rename" data-rename={s.id} aria-label={format(texts.rename, { name: s.name })}>
+              ✎
+            </button>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+  <button type="button" class="pick-add" data-picker-add hidden></button>
+  <p class="help" data-picker-empty hidden={students.length > 0}>{t(lang, 'picker.empty')}</p>
+</div>
+
+<script>
+  import { MemoryDevice } from '../lib/roster/device';
+  import { initPicker } from '../lib/roster/picker';
+  import { Roster } from '../lib/roster/sync';
+
+  document.querySelectorAll<HTMLElement>('[data-picker-demo]').forEach((el) => {
+    const { seed, avatarFiles, base } = JSON.parse(el.dataset.pickerDemo!);
+    const roster = new Roster({ seed, device: new MemoryDevice(), drive: null, signedIn: () => false });
+    initPicker(el, { roster, config: { avatarFiles, base } });
+  });
+</script>
+
+<style>
+  .student-picker {
+    display: grid;
+    gap: var(--s-2);
+  }
+  input[type='search'] {
+    font: 16px var(--font-body);
+    padding: var(--s-2);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--c-white);
+    color: var(--c-ink);
+  }
+  .student-picker :global(.picker-list) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2);
+  }
+  .student-picker :global(.picker-list li) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-1);
+  }
+  .student-picker :global(.pick) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-1);
+    max-height: 40px;
+    padding: 2px var(--s-2) 2px 2px;
+    border: 2px solid var(--c-ink);
+    border-radius: var(--radius-control);
+    background: var(--c-white);
+    color: var(--c-ink);
+    cursor: pointer;
+    font: 13px var(--font-strong);
+  }
+  /* Ticked fills with the student's colour, like the global .chip. */
+  .student-picker :global(.pick[aria-pressed='true']) {
+    background: var(--accent);
+  }
+  .student-picker :global(.pick:disabled) {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .student-picker :global(.pick .avatar) {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: var(--border-w) solid var(--accent);
+    background: var(--c-paper);
+    flex: none;
+  }
+  .student-picker :global(.rename) {
+    min-width: 32px;
+    min-height: 32px;
+    border: 2px solid var(--c-ink);
+    border-radius: 50%;
+    background: var(--c-white);
+    color: var(--c-ink);
+    cursor: pointer;
+    font: 14px var(--font-strong);
+  }
+  .student-picker :global(.rename-input) {
+    width: 9rem;
+    font: 13px var(--font-body);
+    border: var(--border);
+    border-radius: var(--radius);
+    background: var(--c-white);
+    color: var(--c-ink);
+  }
+  .student-picker :global(.pick-add) {
+    justify-self: start;
+    padding: var(--s-2) var(--s-3);
+    border: 2px dashed var(--c-ink);
+    border-radius: var(--radius-control);
+    background: var(--c-white);
+    color: var(--c-ink);
+    cursor: pointer;
+    font: 13px var(--font-strong);
+  }
+  .student-picker :global(.pick-add[hidden]) {
+    display: none;
+  }
+  .help {
+    margin: 0;
+    font-size: 13px;
+    color: var(--c-muted);
+  }
+</style>

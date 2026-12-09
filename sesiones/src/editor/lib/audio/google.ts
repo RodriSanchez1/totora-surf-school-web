@@ -78,6 +78,8 @@ export async function accountEmail(token: string): Promise<string | null> {
 export interface Account {
   /** Current access token; with force = true it asks for a new one. Call it inside a tap, because of the popup. */
   token: (force?: boolean) => Promise<string>;
+  /** True when the current token has more than 5 minutes left. Never opens a popup. */
+  hasToken: () => boolean;
 }
 
 const accounts = new Map<string, Account>();
@@ -113,9 +115,12 @@ function newAccount(clientId: string): Account {
     });
   }
 
+  const fresh = () => current !== null && current.expires - Date.now() > 5 * 60_000;
+
   return {
+    hasToken: fresh,
     token(force = false) {
-      if (!force && current && current.expires - Date.now() > 5 * 60_000) return Promise.resolve(current.token);
+      if (!force && current && fresh()) return Promise.resolve(current.token);
       inFlight ??= request().finally(() => {
         inFlight = null;
       });

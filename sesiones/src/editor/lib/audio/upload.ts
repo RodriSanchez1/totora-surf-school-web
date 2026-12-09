@@ -6,6 +6,7 @@
 
 export const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable';
 export const FILES_URL = 'https://www.googleapis.com/drive/v3/files';
+export const MEDIA_URL = 'https://www.googleapis.com/upload/drive/v3/files';
 export const FOLDER_MIME = 'application/vnd.google-apps.folder';
 /** Size of each chunk. Drive asks for multiples of 256 KiB. */
 export const CHUNK_SIZE = 8 * 1024 * 1024;
@@ -52,7 +53,7 @@ export function bytesReceived(range: string | null): number {
 }
 
 /** fetch with the token; on 401 it asks for a new one and tries once more. 403 or 404 is a permission error. */
-async function authorized(deps: Dependencies, url: string, init: RequestInit = {}): Promise<Response> {
+export async function authorized(deps: Dependencies, url: string, init: RequestInit = {}): Promise<Response> {
   const request = async (force: boolean) =>
     deps.fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${await deps.token(force)}` } });
   let res = await request(false);
@@ -83,7 +84,7 @@ export async function verifyAccess(deps: Dependencies, folder: string): Promise<
   await createSession(deps, { name: 'verification.txt', mime: 'text/plain', size: 1, folder });
 }
 
-const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
+export const quote = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 
 /** Finds the folder called `name` inside `parent`, or creates it. Returns its ID. */
 export async function folderIn(deps: Dependencies, parent: string, name: string): Promise<string> {

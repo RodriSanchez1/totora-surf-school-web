@@ -6,11 +6,13 @@
  */
 import { OTHER_SPOT, TIMES_OF_DAY, type TimeOfDay } from '../lib/footage';
 import { t, type Lang } from '../i18n';
+import type { SeedStudent } from '../lib/roster/roster';
+import StudentPicker from './StudentPicker.astro';
 
 interface Props {
   lang: Lang;
   spots: string[];
-  surfers: { id: string; name: string; color: string }[];
+  surfers: SeedStudent[];
   time: TimeOfDay;
   removable?: boolean;
 }
@@ -59,15 +61,7 @@ const { lang, spots, surfers, time, removable } = Astro.props;
   </label>
   <div class="field">
     <span>{t(lang, 'footage.surfers')}</span>
-    <div class="chips">
-      {
-        surfers.map((s) => (
-          <label class="chip" style={`--accent: var(--c-${s.color})`}>
-            <input type="checkbox" value={s.id} checked data-footage-surfer /> {s.name}
-          </label>
-        ))
-      }
-    </div>
+    <StudentPicker lang={lang} students={surfers} avatarFiles={surfers.map((s) => s.id)} />
   </div>
   {
     removable && (
@@ -112,10 +106,5 @@ const { lang, spots, surfers, time, removable } = Astro.props;
     justify-self: start;
     padding: var(--s-2) var(--s-3);
     font-size: 13px;
-  }
-  .chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--s-2);
   }
 </style>
