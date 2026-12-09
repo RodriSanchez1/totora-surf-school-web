@@ -18,11 +18,12 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - worktree: .claude/worktrees/editor-6
 
 #### editor-7 · Split clips by student and archive the review
-- stage: spec-approved
+- stage: planned
 - turn: night
 - issue: #7
 - base: feat/editor-7
 - spec: docs/superpowers/specs/2026-12-07-editor-split-by-student-design.md
+- plan: docs/superpowers/plans/2026-12-08-editor-split-by-student.md
 - branch: feat/editor-7
 - worktree: .claude/worktrees/editor-7
 
@@ -118,3 +119,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-08 20:01 · editor-6 · night: execute resumed after usage limits; Tasks 1-5 of 9 done and pushed (ad12456)
 - 2026-12-08 20:15 · editor-6 · night: executed: Tasks 6-9 + final check done (picker, footage card, tag panel, docs), each reviewed, fixes applied; check/test/build/build:all pass, catalog and editor shots looked at; ledger with deferred minors in the worktree at .superpowers/sdd/ (c943e7e)
 - 2026-12-08 20:38 · editor-6 · night: reviewed (1 Important fixed: ticked students now fill with their colour; Enter adds only when nobody matches; docs), checks pass, PR #23 opened (5da3b54)
+- 2026-12-08 21:13 · editor-7 · night: feat/editor-6 merged into the branch; plan written (7 tasks), one Opus critique round applied (save that rejects, busy guard during the split, stable student folder names, delete marks kept in the day folder, 0-byte leftovers, clips reopened under their original name) (746dd36)
