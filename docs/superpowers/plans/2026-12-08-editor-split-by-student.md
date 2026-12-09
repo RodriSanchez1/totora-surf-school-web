@@ -75,7 +75,7 @@ All paths below are relative to `sesiones/` unless they start with `docs/`. Run 
   - `export interface SplitSummary { clips: number; students: number; record: number }` and `summarize(items: SplitItem[]): SplitSummary` (`clips` = items going to students, `students` = distinct student folders, `record` = items going to `Registro`).
   - `reviewDay(state: FolderState, fallback: string): string` — last upload's `talkDate`, else the draft's, else `fallback`.
 
-- [ ] **Step 1: Write the failing tests** in `split-plan.test.ts`:
+- [x] **Step 1: Write the failing tests** in `split-plan.test.ts`:
 
 ```ts
 it('cleans names for Windows', () => {
@@ -116,13 +116,13 @@ expect(summarize(items)).toEqual({ clips: 2, students: 2, record: 2 });
 
 In `review-state.test.ts`: `markSplit` adds the record without touching `clips`; `parseState` of a version-1 file without `split` returns no `split`; with `split` it is kept; `reviewId` prefers the first upload's group, then the draft's, else `null`.
 
-- [ ] **Step 2: Run to see them fail.** `npx vitest run src/editor/tests/split-plan.test.ts src/editor/tests/review-state.test.ts` → FAIL (module not found / not exported).
+- [x] **Step 2: Run to see them fail.** `npx vitest run src/editor/tests/split-plan.test.ts src/editor/tests/review-state.test.ts` → FAIL (module not found / not exported).
 
-- [ ] **Step 3: Implement** in `state.ts` then `split-plan.ts`. `safeName`: replace `/[\\/:*?"<>|\u0000-\u001f]/g` with `-`, trim, strip trailing dots and spaces, `''` → `'-'`. `studentFolders` compares cleaned names with `toLocaleLowerCase()`. `planSplit` keeps the order of `clips` and skips: `delete` kind, entries already in `state.split`, untagged clips. Captures are `allCaptures(state)` of that clip, only when it goes to students. Point the page's own `allCaptures()` at the new export.
+- [x] **Step 3: Implement** in `state.ts` then `split-plan.ts`. `safeName`: replace `/[\\/:*?"<>|\u0000-\u001f]/g` with `-`, trim, strip trailing dots and spaces, `''` → `'-'`. `studentFolders` compares cleaned names with `toLocaleLowerCase()`. `planSplit` keeps the order of `clips` and skips: `delete` kind, entries already in `state.split`, untagged clips. Captures are `allCaptures(state)` of that clip, only when it goes to students. Point the page's own `allCaptures()` at the new export.
 
-- [ ] **Step 4: Run.** Same command → PASS. Then `npm test` → all pass.
+- [x] **Step 4: Run.** Same command → PASS. Then `npm test` → all pass.
 
-- [ ] **Step 5: Commit.** `git add -A src/editor && git commit -m "Plan where each tagged clip goes in the archive"`
+- [x] **Step 5: Commit.** `git add -A src/editor && git commit -m "Plan where each tagged clip goes in the archive"`
 
 ### Task 2: Archive file operations  ·  Sonnet
 
