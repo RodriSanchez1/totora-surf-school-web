@@ -310,11 +310,11 @@ export function runSplit(run: SplitRun): Promise<SplitResult>;
 'review.changeArchive': 'Cambiar carpeta de archivo',
 ```
 
-- [ ] **Step 1: Add the strings and the `Texts` keys.** `npm run check` → 0 errors (the `texts` object in `VideoReview.astro` must list every key).
-- [ ] **Step 2: Add the markup and `ArchivedReviews.astro`.** In the `demo` (filled) VideoReview the split button is visible, so the catalog shows it.
-- [ ] **Step 3: Catalog.** In `DesignCatalog.astro`: a second `ConfirmDialog` demo with the split texts (2 clips, 2 alumnos, 1 registro, «Videos»), and an `ArchivedReviews` section with three demo rows and one empty demo. Check it in both themes: `npm run dev`, open `/sesiones/design/` and `/sesiones/design/themes/desplayado/`.
-- [ ] **Step 4: Verify.** `npm run check && npm test && npm run build` → all pass (boundary test included).
-- [ ] **Step 5: Commit.** `git add -A src && git commit -m "Add the split and archived-review buttons, strings and dialog"`
+- [x] **Step 1: Add the strings and the `Texts` keys.** `npm run check` → 0 errors (the `texts` object in `VideoReview.astro` must list every key).
+- [x] **Step 2: Add the markup and `ArchivedReviews.astro`.** In the `demo` (filled) VideoReview the split button is visible, so the catalog shows it.
+- [x] **Step 3: Catalog.** In `DesignCatalog.astro`: a second `ConfirmDialog` demo with the split texts (2 clips, 2 alumnos, 1 registro, «Videos»), and an `ArchivedReviews` section with three demo rows and one empty demo. Check it in both themes: `npm run dev`, open `/sesiones/design/` and `/sesiones/design/themes/desplayado/`.
+- [x] **Step 4: Verify.** `npm run check && npm test && npm run build` → all pass (boundary test included).
+- [x] **Step 5: Commit.** `git add -A src && git commit -m "Add the split and archived-review buttons, strings and dialog"`
 
 ### Task 6: Wire the split and the archived reviews in the page  ·  Opus
 
