@@ -20,9 +20,12 @@ function missing(e: unknown): boolean {
 
 export class FolderStore implements StateStore {
   readonly #root: FileSystemDirectoryHandle;
+  /** Folders from the root to where review.json and captures/ live; empty for an archived review's own folder. */
+  readonly #base: string[];
 
-  constructor(root: FileSystemDirectoryHandle) {
+  constructor(root: FileSystemDirectoryHandle, base: string[] = [ANALYSIS_DIR]) {
     this.#root = root;
+    this.#base = base;
   }
 
   /** The subfolder at path, created if asked; null if it is not there and not asked to create it. */
@@ -71,24 +74,24 @@ export class FolderStore implements StateStore {
   }
 
   async state(): Promise<FolderState | undefined> {
-    const file = await this.#read([ANALYSIS_DIR], STATE_FILE);
+    const file = await this.#read(this.#base, STATE_FILE);
     return file ? parseState(await file.text()) : undefined;
   }
 
   saveState(state: FolderState): Promise<void> {
-    return this.#write([ANALYSIS_DIR], STATE_FILE, JSON.stringify(state, null, 2));
+    return this.#write(this.#base, STATE_FILE, JSON.stringify(state, null, 2));
   }
 
   capture(file: string): Promise<Blob | undefined> {
-    return this.#read([ANALYSIS_DIR, CAPTURES_DIR], file);
+    return this.#read([...this.#base, CAPTURES_DIR], file);
   }
 
   saveCapture(file: string, blob: Blob): Promise<void> {
-    return this.#write([ANALYSIS_DIR, CAPTURES_DIR], file, blob);
+    return this.#write([...this.#base, CAPTURES_DIR], file, blob);
   }
 
   async removeCapture(file: string): Promise<void> {
-    const dir = await this.#dir([ANALYSIS_DIR, CAPTURES_DIR], false);
+    const dir = await this.#dir([...this.#base, CAPTURES_DIR], false);
     if (!dir) return;
     try {
       await dir.removeEntry(file);

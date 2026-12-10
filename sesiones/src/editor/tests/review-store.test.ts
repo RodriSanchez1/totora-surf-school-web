@@ -81,6 +81,16 @@ describe('review store', () => {
   });
 });
 
+describe('archive folder', () => {
+  it('remembers the archive folder and keeps it through clear()', async () => {
+    const store = await openReviewStore(fresh());
+    expect(await store.archive()).toBeUndefined();
+    await store.saveArchive({ name: 'archive' } as unknown as FileSystemDirectoryHandle);
+    await store.clear();
+    expect(await store.archive()).toEqual({ name: 'archive' });
+  });
+});
+
 describe('thumbnail store', () => {
   const jpeg = (text: string) => new Blob([text], { type: 'image/jpeg' });
 
