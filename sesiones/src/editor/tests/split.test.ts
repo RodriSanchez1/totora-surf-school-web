@@ -237,4 +237,32 @@ describe('runSplit', () => {
     expect(t.saves.length).toBe(2);
     expect(t.progress).toEqual([[1, 3], [2, 3], [3, 3]]);
   });
+
+  it('keeps the archive path when the leftover save fails', async () => {
+    const t = setup();
+    t.day.entries.set('del.MP4', file('del.MP4', 1, 5));
+    t.run.state = { ...baseState(), clips: { 'del.MP4': { surfers: ['s1'], kinds: ['delete'] } } };
+    t.run.save = async (s) => {
+      if (s.clips['del.MP4'] && !s.split) throw new Error('disk');
+      t.saves.push(s);
+    };
+    const r = await runSplit(t.run);
+    expect(r.failed).toEqual([]);
+    expect(r.analysis).toBe(`Registro/${D}/analisis`);
+    expect(r.analysisError).not.toBeNull();
+    expect(at(t.arch, ['Registro', D, 'analisis', 'review.json'])).toBeDefined();
+  });
+
+  it('keeps the archive path when removing .analysis fails', async () => {
+    const t = setup();
+    const remove = t.day.removeEntry.bind(t.day);
+    t.day.removeEntry = async (name, o) => {
+      if (name === '.analysis') throw new Error('locked');
+      return remove(name, o);
+    };
+    const r = await runSplit(t.run);
+    expect(r.analysis).toBe(`Registro/${D}/analisis`);
+    expect(r.analysisError).not.toBeNull();
+    expect(t.progress.at(-1)).toEqual([2, 2]);
+  });
 });

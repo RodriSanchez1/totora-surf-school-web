@@ -31,9 +31,15 @@ export interface SplitResult {
   failed: string[];
   /** Of failed: names in two subfolders of the day folder (not in dirs); a rerun cannot fix them. */
   repeated: string[];
-  /** Where .analysis/ went, e.g. 'Registro/2026-12-07/analisis-2'; null when it stayed in the day folder. */
+  /**
+   * Where .analysis/ was archived, e.g. 'Registro/2026-12-07/analisis-2'; null when the copy did not complete
+   * (it stayed in the day folder). Non-null together with analysisError means archived, but cleanup failed.
+   */
   analysis: string | null;
-  /** The archive step itself threw (clips were all placed); the review is still in the day folder. */
+  /**
+   * The archive step threw (clips were all placed). With analysis null the review is still in the day folder;
+   * with analysis set the copy is complete and removing .analysis/ or saving the leftover failed.
+   */
   analysisError: unknown | null;
 }
 
@@ -50,7 +56,7 @@ async function sameReview(archive: Dir, path: string[], state: FolderState): Pro
   }
 }
 
-async function archiveAnalysis(run: SplitRun, state: FolderState): Promise<string> {
+async function archiveAnalysis(run: SplitRun, state: FolderState, archived: (path: string) => void): Promise<void> {
   const base = [REGISTRO, run.reviewDay];
   let folder = ANALISIS;
   for (let n = 1; ; n++) {
@@ -62,10 +68,10 @@ async function archiveAnalysis(run: SplitRun, state: FolderState): Promise<strin
   await writeText(target, 'review.json', JSON.stringify(state, null, 2));
   const source = (await dirAt(run.day, [ANALYSIS_DIR], false))!;
   await copyTree(source, target, ['review.json']);
+  archived([...base, folder].join('/'));
   await run.day.removeEntry(ANALYSIS_DIR, { recursive: true });
   const rest = leftover(state);
   if (rest) await run.save(rest);
-  return [...base, folder].join('/');
 }
 
 export async function runSplit(run: SplitRun): Promise<SplitResult> {
@@ -114,7 +120,7 @@ export async function runSplit(run: SplitRun): Promise<SplitResult> {
   let analysisError: unknown | null = null;
   if (!failed.length) {
     try {
-      analysis = await archiveAnalysis(run, state);
+      await archiveAnalysis(run, state, (path) => (analysis = path));
     } catch (e) {
       analysisError = e;
     }
