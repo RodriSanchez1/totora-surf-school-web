@@ -150,7 +150,7 @@ In `review-state.test.ts`: `markSplit` adds the record without touching `clips`;
   - `copyTree(from: FileSystemDirectoryHandle, to: FileSystemDirectoryHandle, skip?: string[]): Promise<void>` — every file, recursively, sizes checked, overwriting what is there; names in `skip` (top level only) are left out.
   - `writeText(dir: FileSystemDirectoryHandle, name: string, text: string): Promise<void>` — writes and checks the size.
 
-- [ ] **Step 1: Write the failing tests** in `archive-fs.test.ts` (fake fs only):
+- [x] **Step 1: Write the failing tests** in `archive-fs.test.ts` (fake fs only):
   - `placeFile` copy: source stays, target has the same bytes, returns `'C1.MP4'`.
   - `placeFile` move with `move: true`: source gone, target present, `mover.canMove === true`.
   - `placeFile` move where the handle has no `move` (default fake) → copy + remove, `mover.canMove === false`; a later call does not try `move` (spy).
@@ -164,13 +164,13 @@ In `review-state.test.ts`: `markSplit` adds the record without touching `clips`;
   - `copyTree`: `review.json` and `captures/a.jpg` end up under the target with the same sizes; the source is untouched.
   - `dirAt` with `create: false` on a missing step → `null`; `fileAt` on a missing file → `null`.
 
-- [ ] **Step 2: Run to see them fail.** `npx vitest run src/editor/tests/archive-fs.test.ts` → FAIL.
+- [x] **Step 2: Run to see them fail.** `npx vitest run src/editor/tests/archive-fs.test.ts` → FAIL.
 
-- [ ] **Step 3: Extend `fake-fs.ts`, then implement `archive-fs.ts`.** `placeFile`: for `n = 1, 2, …` take `numbered(name, n)`; missing or 0 bytes → use it; same size and same first and last 64 KB as the source (`file.slice(...).arrayBuffer()`) → already placed (in `move` mode remove the source, return); otherwise → next `n`. Move: when `mover.canMove !== false` and the handle has `move`, try it; `TypeError`/`NotSupportedError` → `mover.canMove = false` and fall back; any other error → fall back for this file if the source is still there and the target absent, else rethrow; success → `mover.canMove = true`. Copy: `createWritable()`, `write(file)`, `close()`; if any of these throws, remove the target (ignore `NotFoundError`) and rethrow. After either, read the target's size; a mismatch removes the bad target and throws. The fallback move removes the source only after that check. The existing `review-folder-store.test.ts` must still pass with the changed fake.
+- [x] **Step 3: Extend `fake-fs.ts`, then implement `archive-fs.ts`.** `placeFile`: for `n = 1, 2, …` take `numbered(name, n)`; missing or 0 bytes → use it; same size and same first and last 64 KB as the source (`file.slice(...).arrayBuffer()`) → already placed (in `move` mode remove the source, return); otherwise → next `n`. Move: when `mover.canMove !== false` and the handle has `move`, try it; `TypeError`/`NotSupportedError` → `mover.canMove = false` and fall back; any other error → fall back for this file if the source is still there and the target absent, else rethrow; success → `mover.canMove = true`. Copy: `createWritable()`, `write(file)`, `close()`; if any of these throws, remove the target (ignore `NotFoundError`) and rethrow. After either, read the target's size; a mismatch removes the bad target and throws. The fallback move removes the source only after that check. The existing `review-folder-store.test.ts` must still pass with the changed fake.
 
-- [ ] **Step 4: Run.** Same command → PASS; `npm test` → all pass.
+- [x] **Step 4: Run.** Same command → PASS; `npm test` → all pass.
 
-- [ ] **Step 5: Commit.** `git add -A src/editor && git commit -m "Add archive file operations with move fallback"`
+- [x] **Step 5: Commit.** `git add -A src/editor && git commit -m "Add archive file operations with move fallback"`
 
 ### Task 3: The split run  ·  Sonnet
 
