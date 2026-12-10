@@ -212,7 +212,7 @@ export interface SplitResult {
 export function runSplit(run: SplitRun): Promise<SplitResult>;
 ```
 
-- [ ] **Step 1: Write the failing tests** in `split.test.ts`, building a day folder `day/` with `.analysis/review.json`, `.analysis/captures/x_cap-1.jpg`, clips in `day/` and in `day/sub/`, and an archive `arch/` (separate fake roots):
+- [x] **Step 1: Write the failing tests** in `split.test.ts`, building a day folder `day/` with `.analysis/review.json`, `.analysis/captures/x_cap-1.jpg`, clips in `day/` and in `day/sub/`, and an archive `arch/` (separate fake roots):
   - One student, one clip: clip under `Alumnos/Ana/2026-12-07/`, gone from the day folder; `x_cap-1.jpg` under `Alumnos/Ana/2026-12-07/capturas/`; `.analysis` gone from the day folder and its files under `Registro/2026-12-07/analisis/` (with `captures/x_cap-1.jpg`); `result.state.split['a.MP4']` is `{ at, to: ['Alumnos/Ana/2026-12-07/a.MP4'], modified: <the source's lastModified> }`; the archived `review.json` parses to `result.state` (it is written from memory, even when `save` wrote something else).
   - `save` rejects → that clip is in `failed` (its file already placed stays placed; rerun takes it as already placed) and `.analysis/` stays.
   - A clip marked `delete` (with surfers) in the folder: untouched, and after the run the day folder has a fresh `.analysis/review.json` equal to `leftover(state)`; without marked clips there is no `.analysis/` left.
@@ -227,13 +227,13 @@ export function runSplit(run: SplitRun): Promise<SplitResult>;
   - A failing copy (`FakeDir.failWrites.add('b.MP4')`) and a clip not in `dirs`: both in `failed`, only the second in `repeated`, both originals still in the day folder, the others moved, `.analysis/` still in the day folder, `result.analysis === null`.
   - `save` is called after each moved clip (count the calls) and `onProgress` ends at `(items.length + 1, items.length + 1)`.
 
-- [ ] **Step 2: Run to see them fail.** `npx vitest run src/editor/tests/split.test.ts` → FAIL.
+- [x] **Step 2: Run to see them fail.** `npx vitest run src/editor/tests/split.test.ts` → FAIL.
 
-- [ ] **Step 3: Implement `runSplit`.** One `Mover` for the run. Per item, inside a try (an error adds the clip to `failed` and goes on): no dir in `dirs` → fail; for each student target, `dirAt(archive, target, true)` and copy each capture from `day/.analysis/captures/` into its `capturas/` (`placeFile` copy); then `placeFile` the clip in `copy` mode into all targets but the last and `move` into the last; `to` = each `[...target, placedName].join('/')`; `modified` = the source file's `lastModified` read before placing; `state = markSplit(...)`, `await save(state)`. After the items, when `failed` is empty, inside its own try (a throw → `analysisError`, `analysis: null`): for `n = 1, 2, …` the folder `numbered(ANALISIS, n)` under `Registro/<reviewDay>/`: no `review.json`, or one whose `reviewId` equals this state's (a damaged one counts as another review) → use it, else next `n`; `writeText(it, 'review.json', JSON.stringify(state, null, 2))` first, then `copyTree(day/.analysis, it, ['review.json'])`; then `day.removeEntry('.analysis', { recursive: true })`; then, when `leftover(state)` is not null, `save(leftover(state))` (recreates `.analysis/review.json`).
+- [x] **Step 3: Implement `runSplit`.** One `Mover` for the run. Per item, inside a try (an error adds the clip to `failed` and goes on): no dir in `dirs` → fail; for each student target, `dirAt(archive, target, true)` and copy each capture from `day/.analysis/captures/` into its `capturas/` (`placeFile` copy); then `placeFile` the clip in `copy` mode into all targets but the last and `move` into the last; `to` = each `[...target, placedName].join('/')`; `modified` = the source file's `lastModified` read before placing; `state = markSplit(...)`, `await save(state)`. After the items, when `failed` is empty, inside its own try (a throw → `analysisError`, `analysis: null`): for `n = 1, 2, …` the folder `numbered(ANALISIS, n)` under `Registro/<reviewDay>/`: no `review.json`, or one whose `reviewId` equals this state's (a damaged one counts as another review) → use it, else next `n`; `writeText(it, 'review.json', JSON.stringify(state, null, 2))` first, then `copyTree(day/.analysis, it, ['review.json'])`; then `day.removeEntry('.analysis', { recursive: true })`; then, when `leftover(state)` is not null, `save(leftover(state))` (recreates `.analysis/review.json`).
 
-- [ ] **Step 4: Run.** Same command → PASS; `npm test` → all pass.
+- [x] **Step 4: Run.** Same command → PASS; `npm test` → all pass.
 
-- [ ] **Step 5: Commit.** `git add -A src/editor && git commit -m "Split a day folder into the archive"`
+- [x] **Step 5: Commit.** `git add -A src/editor && git commit -m "Split a day folder into the archive"`
 
 ### Task 4: Archived reviews and remembered archive folder  ·  Sonnet
 
