@@ -88,7 +88,8 @@ const clipsText = (n: number) => (n === 1 ? t(lang, 'review.archivedClipsOne') :
   .archived-list:empty {
     display: none;
   }
-  .archived-item {
+  /* The rows are built by the page script, so they need :global to get these styles. */
+  .archived-list :global(.archived-item) {
     display: grid;
     grid-template-columns: 1fr auto;
     gap: 0 var(--s-3);
@@ -104,18 +105,18 @@ const clipsText = (n: number) => (n === 1 ? t(lang, 'review.archivedClipsOne') :
     border-radius: var(--radius);
     cursor: pointer;
   }
-  .archived-item:hover {
+  .archived-list :global(.archived-item:hover) {
     background: var(--c-page);
   }
-  .archived-day {
+  .archived-list :global(.archived-day) {
     font: 16px var(--font-strong);
   }
-  .archived-clips {
+  .archived-list :global(.archived-clips) {
     color: var(--c-muted);
     font-size: 14px;
     align-self: center;
   }
-  .archived-names {
+  .archived-list :global(.archived-names) {
     grid-column: 1 / -1;
     font-size: 14px;
     overflow-wrap: anywhere;
