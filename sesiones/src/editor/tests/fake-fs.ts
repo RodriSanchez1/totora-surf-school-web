@@ -9,6 +9,9 @@ export class FakeDir {
   /** Names whose writes fail on close(), leaving the file as it was. */
   static failWrites = new Set<string>();
 
+  /** Names whose native move leaves a truncated (empty) target. */
+  static truncateMoves = new Set<string>();
+
   constructor(
     readonly name: string,
     readonly options: { move?: boolean } = {},
@@ -55,7 +58,7 @@ export class FakeDir {
             move: async (dest: FakeDir, newName: string) => {
               const entry = dir.entries.get(name);
               if (!entry) throw new DOMException(name, 'NotFoundError');
-              dest.entries.set(newName, entry);
+              dest.entries.set(newName, FakeDir.truncateMoves.has(name) ? new Blob([]) : entry);
               dir.entries.delete(name);
             },
           }

@@ -87,8 +87,12 @@ async function removeQuietly(dir: Dir, name: string): Promise<void> {
   }
 }
 
-/** Writes the file's bytes to name in dir and checks the size; a failed or short write leaves nothing behind. */
+/**
+ * Writes the file's bytes to name in dir and checks the size. A failure removes the target only when this call
+ * created it (absent or 0 bytes before); a non-empty file that was already there is never deleted.
+ */
 async function copyFile(file: File, dir: Dir, name: string): Promise<void> {
+  const created = ((await existing(dir, name))?.size ?? 0) === 0;
   try {
     const writable = await (await dir.getFileHandle(name, { create: true })).createWritable();
     await writable.write(file);
@@ -96,7 +100,7 @@ async function copyFile(file: File, dir: Dir, name: string): Promise<void> {
     const written = await existing(dir, name);
     if (written?.size !== file.size) throw new Error(`Wrote ${written?.size ?? 0} of ${file.size} bytes to ${name}`);
   } catch (e) {
-    await removeQuietly(dir, name);
+    if (created) await removeQuietly(dir, name);
     throw e;
   }
 }
@@ -109,6 +113,7 @@ async function copyFile(file: File, dir: Dir, name: string): Promise<void> {
 export async function placeFile(from: Dir, name: string, to: Dir, mode: 'copy' | 'move', mover: Mover): Promise<string> {
   const handle = (await from.getFileHandle(name)) as MovableFile;
   const file = await handle.getFile();
+  const sourceSize = file.size;
   let target = name;
   for (let n = 1; ; n++) {
     target = numbered(name, n);
@@ -121,10 +126,11 @@ export async function placeFile(from: Dir, name: string, to: Dir, mode: 'copy' |
   }
 
   if (mode === 'move' && mover.canMove !== false && handle.move) {
+    let moved = false;
     try {
       await handle.move(to, target);
       mover.canMove = true;
-      return target;
+      moved = true;
     } catch (e) {
       if (e instanceof TypeError || isError(e, 'NotSupportedError')) {
         mover.canMove = false;
@@ -133,6 +139,12 @@ export async function placeFile(from: Dir, name: string, to: Dir, mode: 'copy' |
         const targetFree = ((await existing(to, target))?.size ?? 0) === 0;
         if (!sourceThere || !targetFree) throw e;
       }
+    }
+    if (moved) {
+      // After an atomic move the target is the only copy, so a size mismatch is reported but never removed.
+      const size = (await existing(to, target))?.size ?? 0;
+      if (size !== sourceSize) throw new Error(`Moved ${size} of ${sourceSize} bytes to ${target}`);
+      return target;
     }
   } else if (mode === 'move') {
     mover.canMove = false;

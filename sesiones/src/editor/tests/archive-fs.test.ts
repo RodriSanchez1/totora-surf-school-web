@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeDir } from './fake-fs';
-import { apart, copyTree, dirAt, fileAt, placeFile, type Mover } from '../lib/review/archive-fs';
+import { apart, copyTree, writeText, dirAt, fileAt, placeFile, type Mover } from '../lib/review/archive-fs';
 
 const bytes = (...n: number[]) => new Blob([new Uint8Array(n)]);
 const sizeOf = async (d: FakeDir, name: string) => (await (await d.getFileHandle(name)).getFile()).size;
 const has = (d: FakeDir, name: string) => d.entries.has(name);
 const mover = (): Mover => ({ canMove: null });
 
-afterEach(() => FakeDir.failWrites.clear());
+afterEach(() => {
+  FakeDir.failWrites.clear();
+  FakeDir.truncateMoves.clear();
+});
 
 describe('placeFile', () => {
   it('copies and leaves the source', async () => {
@@ -133,6 +136,15 @@ describe('placeFile', () => {
     expect(await sizeOf(b, 'C1.MP4')).toBe(3);
   });
 
+  it('throws when the native move leaves a short target, keeping that target', async () => {
+    const a = new FakeDir('a', { move: true });
+    const b = new FakeDir('b', { move: true });
+    a.entries.set('C1.MP4', bytes(1, 2, 3));
+    FakeDir.truncateMoves.add('C1.MP4');
+    await expect(placeFile(a.handle, 'C1.MP4', b.handle, 'move', mover())).rejects.toThrow(/moved|bytes/i);
+    expect(has(b, 'C1.MP4')).toBe(true);
+  });
+
   it('keeps the source and leaves no target when the write fails', async () => {
     const a = new FakeDir('a');
     const b = new FakeDir('b');
@@ -182,6 +194,26 @@ describe('copyTree', () => {
     expect(await sizeOf(await b.getDirectoryHandle('captures'), 'a.jpg')).toBe(3);
     expect(has(a, 'review.json')).toBe(true);
     expect(has(cap, 'a.jpg')).toBe(true);
+  });
+});
+
+describe('overwriting', () => {
+  it('keeps an existing non-empty file when writeText fails', async () => {
+    const a = new FakeDir('a');
+    a.entries.set('review.json', bytes(1, 2, 3));
+    FakeDir.failWrites.add('review.json');
+    await expect(writeText(a.handle, 'review.json', 'new')).rejects.toThrow();
+    expect(await sizeOf(a, 'review.json')).toBe(3);
+  });
+
+  it('keeps an existing non-empty file when copyTree fails', async () => {
+    const a = new FakeDir('a');
+    const b = new FakeDir('b');
+    a.entries.set('review.json', bytes(9, 9));
+    b.entries.set('review.json', bytes(1, 2, 3));
+    FakeDir.failWrites.add('review.json');
+    await expect(copyTree(a.handle, b.handle)).rejects.toThrow();
+    expect(await sizeOf(b, 'review.json')).toBe(3);
   });
 });
 
