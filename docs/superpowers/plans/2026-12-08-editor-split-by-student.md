@@ -251,19 +251,19 @@ export function runSplit(run: SplitRun): Promise<SplitResult>;
   - `listArchived(archive: FileSystemDirectoryHandle): Promise<ArchivedReview[]>` — newest day first, then the higher `analisis-n` first.
   - `findClips(archive: FileSystemDirectoryHandle, state: FolderState): Promise<{ found: File[]; missing: number }>` — each found file is rebuilt as `new File([f], clip, { type: f.type, lastModified: record.modified })`: the original name (state keys) and the original time, even when it landed as `a-2.MP4` or was copied.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `archived.test.ts` / `listArchived`: archive with `Registro/2026-12-06/analisis/review.json`, `Registro/2026-12-07/analisis/review.json`, `Registro/2026-12-07/analisis-2/review.json`, `Registro/2026-12-07/extras/` (ignored), `Registro/notes.txt` (ignored), and a damaged `Registro/2026-12-05/analisis/review.json` (skipped) → days and folders in the order `2026-12-07 analisis-2`, `2026-12-07 analisis`, `2026-12-06 analisis`, with `clips` and `students` filled. No `Registro` → `[]`.
   - `findClips`: all present → every file, `missing: 0`; a student folder deleted → that clip not found, `missing: 1`; a clip with two `to` paths whose first is gone → found at the second; a clip stored as `a-2.MP4` comes back named `a.MP4` with `lastModified === record.modified`.
   - `review-folder-store.test.ts`: `new FolderStore(dir, [])` writes `review.json` and `captures/a.jpg` at the root of `dir`.
   - `review-store.test.ts`: `saveArchive` then `archive()` returns it; it survives `clear()` like `folder()`.
 
-- [ ] **Step 2: Run to see them fail.** `npx vitest run src/editor/tests/archived.test.ts src/editor/tests/review-folder-store.test.ts src/editor/tests/review-store.test.ts` → FAIL.
+- [x] **Step 2: Run to see them fail.** `npx vitest run src/editor/tests/archived.test.ts src/editor/tests/review-folder-store.test.ts src/editor/tests/review-store.test.ts` → FAIL.
 
-- [ ] **Step 3: Implement.** `listArchived` walks `Registro/*` directories named `YYYY-MM-DD`, then subdirectories matching `/^analisis(-\d+)?$/`, and parses `review.json` with `parseState` (a throw or a missing file skips it). `findClips` tries each `to` path with `fileAt`, first hit wins; clips not in `state.split` are not looked for.
+- [x] **Step 3: Implement.** `listArchived` walks `Registro/*` directories named `YYYY-MM-DD`, then subdirectories matching `/^analisis(-\d+)?$/`, and parses `review.json` with `parseState` (a throw or a missing file skips it). `findClips` tries each `to` path with `fileAt`, first hit wins; clips not in `state.split` are not looked for.
 
-- [ ] **Step 4: Run.** Same command → PASS; `npm test` → all pass.
+- [x] **Step 4: Run.** Same command → PASS; `npm test` → all pass.
 
-- [ ] **Step 5: Commit.** `git add -A src/editor && git commit -m "Read archived reviews and remember the archive folder"`
+- [x] **Step 5: Commit.** `git add -A src/editor && git commit -m "Read archived reviews and remember the archive folder"`
 
 ### Task 5: Strings, buttons and the archived-review dialog (markup only)  ·  Sonnet
 
