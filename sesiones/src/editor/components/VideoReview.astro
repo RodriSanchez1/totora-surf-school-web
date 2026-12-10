@@ -15,6 +15,7 @@ import Avatar from './Avatar.astro';
 import StudentPicker from './StudentPicker.astro';
 import ReviewKeys from './ReviewKeys.astro';
 import ConfirmDialog from './ConfirmDialog.astro';
+import ArchivedReviews from './ArchivedReviews.astro';
 import TourOverlay from './TourOverlay.astro';
 import ToolIcon from './ToolIcon.astro';
 import { DEFAULT_W, MAX_W, MIN_W } from '../lib/review/list-width';
@@ -93,6 +94,32 @@ const texts: Texts = {
   discardBody: t(lang, 'review.discardBody'),
   discardYes: t(lang, 'review.discardYes'),
   discardNo: t(lang, 'review.discardNo'),
+  split: t(lang, 'review.split'),
+  splitWaitUpload: t(lang, 'review.splitWaitUpload'),
+  splitTitle: t(lang, 'review.splitTitle'),
+  splitBody: t(lang, 'review.splitBody'),
+  splitClips: t(lang, 'review.splitClips'),
+  splitClipsOne: t(lang, 'review.splitClipsOne'),
+  splitStudents: t(lang, 'review.splitStudents'),
+  splitStudentsOne: t(lang, 'review.splitStudentsOne'),
+  splitRecord: t(lang, 'review.splitRecord'),
+  splitYes: t(lang, 'review.splitYes'),
+  splitProgress: t(lang, 'review.splitProgress'),
+  splitDone: t(lang, 'review.splitDone'),
+  splitFailed: t(lang, 'review.splitFailed'),
+  splitRepeated: t(lang, 'review.splitRepeated'),
+  splitArchiveFailed: t(lang, 'review.splitArchiveFailed'),
+  splitNested: t(lang, 'review.splitNested'),
+  splitDenied: t(lang, 'review.splitDenied'),
+  splitNote: t(lang, 'review.splitNote'),
+  openArchived: t(lang, 'review.openArchived'),
+  archivedClips: t(lang, 'review.archivedClips'),
+  archivedClipsOne: t(lang, 'review.archivedClipsOne'),
+  archivedMissing: t(lang, 'review.archivedMissing'),
+  archivedMissingOne: t(lang, 'review.archivedMissingOne'),
+  archivedOpened: t(lang, 'review.archivedOpened'),
+  archivedNone: t(lang, 'review.archivedNone'),
+  changeArchive: t(lang, 'review.changeArchive'),
 };
 const colors = [
   { value: '#ffd400', token: 'var(--c-yellow)' },
@@ -166,6 +193,16 @@ const demoClips = [
     <button type="button" class="btn bar-pick" data-action="pick-folder" data-lock title={t(lang, 'review.pickFolder')} aria-label={t(lang, 'review.pickFolder')}>
       <span aria-hidden="true">📁</span><span class="label">{t(lang, 'review.pickFolder')}</span>
     </button>
+    <button type="button" class="btn bar-archive" data-action="open-archived" data-lock title={t(lang, 'review.openArchived')} aria-label={t(lang, 'review.openArchived')} hidden>
+      <span aria-hidden="true">🗂</span><span class="label">{t(lang, 'review.openArchived')}</span>
+    </button>
+    <button type="button" class="btn bar-archive" data-action="split" data-lock title={t(lang, 'review.split')} aria-label={t(lang, 'review.split')} aria-describedby="split-why" hidden={!demo}>
+      <span aria-hidden="true">📦</span><span class="label">{t(lang, 'review.split')}</span>
+    </button>
+    <button type="button" class="btn bar-archive" data-action="change-archive" data-lock title={t(lang, 'review.changeArchive')} aria-label={t(lang, 'review.changeArchive')} hidden>
+      <span aria-hidden="true">⚙</span><span class="label">{t(lang, 'review.changeArchive')}</span>
+    </button>
+    <span class="visually-hidden" id="split-why" data-split-why></span>
     <label class="btn bar-pick" data-pick-files title={t(lang, 'review.pickFiles')} hidden>
       <span aria-hidden="true">🎞</span><span class="label">{t(lang, 'review.pickFiles')}</span>
       <input type="file" multiple accept="video/*,.mp4,.mov,.m4v" class="visually-hidden" data-files aria-label={t(lang, 'review.pickFiles')} />
@@ -228,6 +265,7 @@ const demoClips = [
   </div>
   {!demo && <ReviewKeys lang={lang} />}
   {!demo && <ConfirmDialog lang={lang} id="review-confirm" />}
+  {!demo && <ArchivedReviews lang={lang} />}
 
   <aside class="clips" id="clip-list" aria-label={t(lang, 'review.clips')}>
     <ol data-clip-list>
@@ -565,6 +603,7 @@ const demoClips = [
           ))
         }
       </div>
+      <p class="help" data-split-note hidden>{t(lang, 'review.splitNote')}</p>
     </div>
   </div>
 
@@ -873,6 +912,10 @@ const demoClips = [
   /* With clips loaded, the drawer has the folder button: the bar needs the room. */
   [data-has-clips='true'] .bar > .bar-pick {
     display: none;
+  }
+  /* The archive buttons are for loaded clips (the page shows them), so they stay when the folder button goes. */
+  .bar-archive {
+    flex: none;
   }
   .drawer-pick {
     flex: none;

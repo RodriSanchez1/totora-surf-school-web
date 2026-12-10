@@ -107,6 +107,32 @@ export interface Texts {
   discardBody: string;
   discardYes: string;
   discardNo: string;
+  split: string;
+  splitWaitUpload: string;
+  splitTitle: string;
+  splitBody: string;
+  splitClips: string;
+  splitClipsOne: string;
+  splitStudents: string;
+  splitStudentsOne: string;
+  splitRecord: string;
+  splitYes: string;
+  splitProgress: string;
+  splitDone: string;
+  splitFailed: string;
+  splitRepeated: string;
+  splitArchiveFailed: string;
+  splitNested: string;
+  splitDenied: string;
+  splitNote: string;
+  openArchived: string;
+  archivedClips: string;
+  archivedClipsOne: string;
+  archivedMissing: string;
+  archivedMissingOne: string;
+  archivedOpened: string;
+  archivedNone: string;
+  changeArchive: string;
 }
 
 /** An event as the page records it: the time and the clip are filled in by record(). */
