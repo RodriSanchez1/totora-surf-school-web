@@ -117,6 +117,7 @@ export interface Texts {
   splitTitle: string;
   splitBody: string;
   splitResumeBody: string;
+  splitRecordBody: string;
   splitClips: string;
   splitClipsOne: string;
   splitStudents: string;
@@ -1536,14 +1537,18 @@ export function init(root: HTMLElement): void {
     const planned = splitItems();
     if (!hasSplitWork(planned)) return;
     const sum = summarize(planned);
+    const count = (n: number) => (n === 1 ? texts.splitClipsOne : format(texts.splitClips, { n }));
     const yes = await ask(confirmDialog, {
       title: texts.splitTitle,
-      body: planned.length ? format(texts.splitBody, {
-        clips: sum.clips === 1 ? texts.splitClipsOne : format(texts.splitClips, { n: sum.clips }),
-        students: sum.students === 1 ? texts.splitStudentsOne : format(texts.splitStudents, { n: sum.students }),
-        record: sum.record ? format(texts.splitRecord, { n: sum.record }) : '',
-        archive: archive.name,
-      }) : format(texts.splitResumeBody, { archive: archive.name }),
+      body: !planned.length ? format(texts.splitResumeBody, { archive: archive.name })
+        // Only extras or landscape: no student folders to count.
+        : !sum.clips ? format(texts.splitRecordBody, { clips: count(sum.record), archive: archive.name })
+        : format(texts.splitBody, {
+          clips: count(sum.clips),
+          students: sum.students === 1 ? texts.splitStudentsOne : format(texts.splitStudents, { n: sum.students }),
+          record: sum.record ? format(texts.splitRecord, { n: sum.record }) : '',
+          archive: archive.name,
+        }),
       confirm: texts.splitYes,
     });
     if (!yes || busy() || loadingFolder || folderHandle !== day || store !== dayStore) return;
@@ -2058,7 +2063,7 @@ export function init(root: HTMLElement): void {
 
   filesInput.addEventListener('change', (e) => {
     const input = e.target as HTMLInputElement;
-    if (busy()) return;
+    if (busy() || loadingFolder) return;
     folderHandle = null;
     dirs = new Map();
     archived = null;
@@ -2077,7 +2082,7 @@ export function init(root: HTMLElement): void {
     e.preventDefault();
     viewer.removeAttribute('data-dragging');
     const dropped = [...(e.dataTransfer?.files ?? [])];
-    if (busy()) return;
+    if (busy() || loadingFolder) return;
     folderHandle = null;
     dirs = new Map();
     archived = null;
