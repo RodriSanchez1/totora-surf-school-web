@@ -66,10 +66,11 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### landing
 
 #### landing-checks · Type and translation checks for the landing in CI
-- stage: planned
+- stage: pr-open
 - turn: day
+- pr: #25
 - handoff: progress/tasks/env-guardrails.md
-- question: Owner: review the plan, then execute here or hand to the night runner.
+- question: Owner: review and merge PR #25 (merging deploys; the page text is unchanged, 6 alt texts fixed).
 - issue: #22
 - spec: issue #22 (design in the body)
 - base: feat/landing-checks
@@ -148,3 +149,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-11 19:52 · landing-checks · plan written: 2 tasks (translation test with node --test; fix the 32 TS errors + check script), both in CI; prototype finds 307 fixed ids, none missing (6b0c2b6)
 - 2026-12-11 20:01 · editor-simple · night: Completed and ticked the Night Queue unit. The public review log reader round-trips optional footage cards and accepts legacy logs. The type check, all 394 tests, the build, and a direct Node import check passed. The overall task remains planned.
 - 2026-12-11 20:32 · editor-simple · night: Completed and ticked the queued unit. Session cards survive upload and reopen from disk or IndexedDB, and legacy records still load. Independent Codex review, type check, all 401 tests, and the build passed. Changes are ready for the host to commit. The overall task remains planned.
+- 2026-12-11 20:35 · landing-checks · executed with subagents: translation test + 32 TS errors fixed + check/test in CI; final review found 32 literal ids unchecked (HostelPage, CasaTotora, constants.ts), fixed with a namespace check; 5/5 tests, check 0 errors, build:all OK; PR #25 opened (0c3a7f1)
