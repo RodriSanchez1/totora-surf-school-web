@@ -115,6 +115,7 @@ export interface Texts {
   splitWaitUpload: string;
   splitTitle: string;
   splitBody: string;
+  splitResumeBody: string;
   splitClips: string;
   splitClipsOne: string;
   splitStudents: string;
@@ -278,7 +279,7 @@ export function init(root: HTMLElement): void {
   let archived: { label: string } | null = null;
   /** The reviews listed in the archived-review dialog, by row index. */
   let archivedReviews: ArchivedReview[] = [];
-  /** The thumbnail pass of the clips open now; a split waits for it to let go of the files. */
+  /** Thumbnail passes that may still hold a clip file, including a pass from the previous folder load. */
   let thumbPass: Promise<void> = Promise.resolve();
   let lastRate = 1;
   /** What the pending panel shows: everything, one surfer, landscape or extras. */
@@ -508,12 +509,17 @@ export function init(root: HTMLElement): void {
   /** With Drive, a review with work not uploaded yet waits: the uploaded log describes the clips while they are here. */
   const splitWaits = () => !!deps && pendingCount(state) > 0;
 
+  // A run may have moved every clip before it could archive the review itself.
+  function hasSplitWork(items: ReturnType<typeof splitItems>) {
+    return items.length > 0 || Object.keys(state.split ?? {}).length > 0;
+  }
+
   /** The archive buttons (only where a folder can be picked) and the note on a clip that was already split. */
   function paintSplit() {
     const can = canPickFolder();
     openArchivedButton.hidden = !can;
     changeArchiveButton.hidden = !(can && archiveHandle);
-    splitButton.hidden = !(can && place === 'folder' && folderHandle && !archived && splitItems().length);
+    splitButton.hidden = !(can && place === 'folder' && folderHandle && !archived && hasSplitWork(splitItems()));
     const waits = splitWaits();
     const why = waits ? texts.splitWaitUpload : '';
     // While an upload or a split runs, lock() holds every button: nothing is enabled from here.
@@ -667,7 +673,7 @@ export function init(root: HTMLElement): void {
     list.replaceChildren(...clips.map((c) => c.item));
     paintStatus();
     void open(clips[0], false);
-    thumbPass = thumbnails(clips, gen);
+    thumbPass = Promise.allSettled([thumbPass, thumbnails(clips, gen)]).then(() => {});
   }
 
   function showThumb(entry: Entry, image: Blob) {
@@ -679,8 +685,8 @@ export function init(root: HTMLElement): void {
   // A video that errored may never report paused, so it counts as idle too.
   const idle = () => (video.paused || video.error !== null) && !motion.quiet;
   /** While the video plays or slow motion moves it, thumbnails wait: they would take the decoder from the picture. */
-  async function whenIdle() {
-    while (!idle()) await new Promise((r) => setTimeout(r, 250));
+  async function whenIdle(gen: number) {
+    while (gen === loadGen && !idle()) await new Promise((r) => setTimeout(r, 250));
   }
 
   /**
@@ -713,7 +719,7 @@ export function init(root: HTMLElement): void {
         // Do not hold the last clip's file open while waiting: on Windows it could not be deleted.
         probe.removeAttribute('src');
         probe.load();
-        await whenIdle();
+        await whenIdle(gen);
       }
       if (gen !== loadGen) break; // another folder was opened
       if (!clips.includes(entry)) continue; // deleted after the upload
@@ -1484,6 +1490,8 @@ export function init(root: HTMLElement): void {
 
   /** Lets go of every clip file: Windows cannot move a file the page holds open. */
   async function letGo() {
+    dropScrub(false);
+    motion.stop(false);
     video.pause();
     video.removeAttribute('src');
     video.load();
@@ -1491,7 +1499,7 @@ export function init(root: HTMLElement): void {
     ++loadGen; // stops the thumbnail pass
     for (const c of clips) URL.revokeObjectURL(c.url);
     // Its hidden video may still hold a clip for one more step.
-    await thumbPass.catch(() => {});
+    await thumbPass;
   }
 
   /**
@@ -1513,22 +1521,27 @@ export function init(root: HTMLElement): void {
       if ((e as DOMException).name !== 'AbortError') console.error(e);
       return;
     }
+    if (busy() || loadingFolder || folderHandle !== day || store !== dayStore) return;
     const archive = handle;
     keepArchive(archive);
-    const items = splitItems();
-    if (!items.length) return;
-    const sum = summarize(items);
+    const planned = splitItems();
+    if (!hasSplitWork(planned)) return;
+    const sum = summarize(planned);
     const yes = await ask(confirmDialog, {
       title: texts.splitTitle,
-      body: format(texts.splitBody, {
+      body: planned.length ? format(texts.splitBody, {
         clips: sum.clips === 1 ? texts.splitClipsOne : format(texts.splitClips, { n: sum.clips }),
         students: sum.students === 1 ? texts.splitStudentsOne : format(texts.splitStudents, { n: sum.students }),
         record: sum.record ? format(texts.splitRecord, { n: sum.record }) : '',
         archive: archive.name,
-      }),
+      }) : format(texts.splitResumeBody, { archive: archive.name }),
       confirm: texts.splitYes,
     });
     if (!yes || busy() || loadingFolder || folderHandle !== day || store !== dayStore) return;
+    if (splitWaits()) return say(texts.splitWaitUpload, 'warn');
+    // A capture can finish saving while the confirmation is open.
+    const items = splitItems();
+    if (!hasSplitWork(items)) return;
     splitting = true;
     lock(true);
     // The panel would cover the progress toast.

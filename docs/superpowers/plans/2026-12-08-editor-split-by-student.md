@@ -328,7 +328,7 @@ export function runSplit(run: SplitRun): Promise<SplitResult>;
 
 - [x] **Step 2: Show and hide.** A `paintSplit()` called from `paintStatus()`: `open-archived` visible when `canPickFolder()`; bar `change-archive` when `canPickFolder() && archiveHandle`; `split` visible when `canPickFolder() && place === 'folder' && folderHandle && !archived` and `planSplit(...)` has at least one item; with Drive and `pendingCount(state) > 0` it is disabled, with `title` and `[data-split-why]` (via `aria-describedby="split-why"`) saying `splitWaitUpload`. It never re-enables anything while `busy()`. `[data-split-note]` visible when the open clip is in `state.split`.
 
-- [ ] **Step 3: The split action** (`split: () => void split()`), in this order so the prompts keep the tap; `busy()` → return at once:
+- [x] **Step 3: The split action** (`split: () => void split()`), in this order so the prompts keep the tap; `busy()` → return at once:
   1. No `archiveHandle` → `pickArchive()` first (AbortError = stop), keep it in a local. Else `canRead(archiveHandle, true)`; false → `say(splitDenied, 'warn')`, stop.
   2. `apart(folderHandle, handle)` false → `say(splitNested, 'warn', true)`, stop (a refused folder is neither kept nor saved). Only now `archiveHandle = handle` and `browser?.saveArchive(handle)`.
   3. Items = `planSplit(clips.map((c) => ({ name: c.file.name, day: dayIn(timeZone, c.filmedAt) })), state, studentFolders(roster.list(), filterStudents(state)))`. Same computation in `paintSplit()`.

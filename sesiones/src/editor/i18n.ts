@@ -133,6 +133,7 @@ const es = {
   'review.splitWaitUpload': 'Primero subí el análisis: después se reparte.',
   'review.splitTitle': '¿Repartir y archivar?',
   'review.splitBody': '{clips} a las carpetas de {students}{record}, en «{archive}». Salen de esta carpeta junto con el análisis.',
+  'review.splitResumeBody': 'Los clips ya se repartieron. El análisis sale de esta carpeta y queda en «{archive}».',
   'review.splitClips': '{n} clips',
   'review.splitClipsOne': '1 clip',
   'review.splitStudents': '{n} alumnos',
