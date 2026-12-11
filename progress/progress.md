@@ -7,13 +7,13 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### editor
 
 #### editor-simple · One place to start a review (session + videos together)
-- stage: blocked
-- turn: day
+- stage: planned
+- turn: night
 - base: feat/editor-simple
 - branch: feat/editor-simple
 - spec: docs/superpowers/specs/2026-12-11-editor-one-start-design.md
 - plan: docs/superpowers/plans/2026-12-11-editor-one-start.md
-- question: May Codex execute this checkbox if Sonnet remains unavailable?
+- question: Open the PR against feat/editor-7 while #24 is open, against main once it is merged. Design calls made without the owner; PR needs screenshots (owner checks if the sandbox has no browser).
 - worktree: .claude/worktrees/editor-simple
 
 #### editor-7 · Split clips by student and archive the review
@@ -140,3 +140,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-11 19:01 · editor-simple · night: The five-task plan at 6cdee58 incorporates three corrections from an independent Codex critique. The required Opus critique remains pending because the network approval request was rejected again. The worktree is clean.
 - 2026-12-11 19:02 · editor-simple · day: Opus critique done by hand (Codex runs cannot reach Opus): restore step split, browser-less sandbox never blocks, stubbed-Google test best effort (1474913); unblocked, stage planned, turn: night
 - 2026-12-11 19:32 · editor-simple · night: Task 1’s public log reader checkbox remains open. All 392 baseline tests passed, but Sonnet timed out and the approval request for escalated network access was rejected. No tracked files changed.
+- 2026-12-11 19:48 · editor-simple, sesiones-9 · owner approved: Codex runs implement (and plan, critique) themselves, no Claude subagents; note at the top of the editor plan (5eb88f3) and the calendar spec (2b501b4); editor-simple back to planned, turn: night
