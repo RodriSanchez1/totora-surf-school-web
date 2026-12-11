@@ -7,12 +7,13 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### editor
 
 #### editor-simple · One place to start a review (session + videos together)
-- stage: blocked
-- turn: day
+- stage: planned
+- turn: night
 - base: feat/editor-simple
 - branch: feat/editor-simple
 - spec: docs/superpowers/specs/2026-12-11-editor-one-start-design.md
-- question: Can the host run the Opus critique, or do you accept the existing independent Codex critique for this plan?
+- plan: docs/superpowers/plans/2026-12-11-editor-one-start.md
+- question: Open the PR against feat/editor-7 while #24 is open, against main once it is merged. Design calls made without the owner; PR needs screenshots (owner checks if the sandbox has no browser).
 - worktree: .claude/worktrees/editor-simple
 
 #### editor-7 · Split clips by student and archive the review
@@ -137,3 +138,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-11 18:52 · - · one-off daytime runner today 19:00-22:30 (NIGHTQ_START=19:00), then the usual night window
 - 2026-12-11 18:59 · editor-simple · night: Wrote the plan and incorporated three corrections from an independent Codex critique. The task remains spec-approved pending the required Opus review because its network access request was rejected.
 - 2026-12-11 19:01 · editor-simple · night: The five-task plan at 6cdee58 incorporates three corrections from an independent Codex critique. The required Opus critique remains pending because the network approval request was rejected again. The worktree is clean.
+- 2026-12-11 19:02 · editor-simple · day: Opus critique done by hand (Codex runs cannot reach Opus): restore step split, browser-less sandbox never blocks, stubbed-Google test best effort (1474913); unblocked, stage planned, turn: night
