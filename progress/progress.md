@@ -6,6 +6,14 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 
 ### editor
 
+#### editor-simple · One place to start a review (session + videos together)
+- stage: spec-approved
+- turn: night
+- base: feat/editor-simple
+- branch: feat/editor-simple
+- spec: docs/superpowers/specs/2026-12-11-editor-one-start-design.md
+- question: Built on feat/editor-7 (PR #24 not merged): open the PR against feat/editor-7 while #24 is open, against main once it is merged. Design calls made without the owner; PR needs screenshots.
+
 #### editor-7 · Split clips by student and archive the review
 - stage: pr-open
 - turn: day
@@ -22,14 +30,18 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - stage: brainstorm
 - turn: day
 - issue: #11
-- question: Raw drone clip available: DJI_20250908163746_0002_D.MP4 in the owner's Windows Downloads. Still open: which computer Diego uses.
+- question: Which computer Diego uses (Windows or Mac, model). The raw clip DJI_20250908163746_0002_D.MP4 is no longer in Windows Downloads: where is it now?
 
 ### sesiones
 
 #### sesiones-9 · Sessions site: monthly calendar and session pages
-- stage: brainstorm
-- turn: day
+- stage: spec-approved
+- turn: night
 - issue: #9
+- base: feat/sesiones-9
+- branch: feat/sesiones-9
+- spec: docs/superpowers/specs/2026-12-11-sesiones-calendar-design.md
+- question: Not blocking v1: may captures or analysis per student show on the public noindex site? Needed before sesiones-10 shows anything per student.
 
 #### sesiones-10 · Analysis pipeline for Totora (transcription + insights in 3 languages)
 - stage: brainstorm
@@ -119,3 +131,6 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-11 13:32 · editor-6 · owner merged PR #23 (8a4345b); done
 - 2026-12-11 13:43 · editor-7 · Task 6 Steps 5-8 (016e1c1) and Task 7 docs + shots (9e3b36b) done and task-reviewed; Step 6 hand test left for the owner on Windows; final review running
 - 2026-12-11 13:57 · editor-7 · final review: 3 Important fixed (shared archive folder, missing capture blocked a clip, swallowed errors), re-review clean; 392 tests, build:all pass; PR #24 opened (5463aeb)
+- 2026-12-11 18:52 · editor-simple · owner: starting a review and creating the session are separate, not friendly for coaches; spec written by Claude (owner away, "go for it"): start card with session form + open videos, session chip in the bar, ⋯ menu, session saved with the review log (ed70058); turn: night
+- 2026-12-11 18:52 · sesiones-9 · spec written by Claude (owner away): monthly calendar home, day pages, YAML per day filled by an import script from the editor's uploads; no images or analysis yet (890751a); turn: night
+- 2026-12-11 18:52 · - · one-off daytime runner today 19:00-22:30 (NIGHTQ_START=19:00), then the usual night window
