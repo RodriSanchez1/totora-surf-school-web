@@ -13,6 +13,7 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - branch: feat/editor-simple
 - spec: docs/superpowers/specs/2026-12-11-editor-one-start-design.md
 - question: Built on feat/editor-7 (PR #24 not merged): open the PR against feat/editor-7 while #24 is open, against main once it is merged. Design calls made without the owner; PR needs screenshots.
+- worktree: .claude/worktrees/editor-simple
 
 #### editor-7 · Split clips by student and archive the review
 - stage: pr-open
@@ -134,3 +135,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-11 18:52 · editor-simple · owner: starting a review and creating the session are separate, not friendly for coaches; spec written by Claude (owner away, "go for it"): start card with session form + open videos, session chip in the bar, ⋯ menu, session saved with the review log (ed70058); turn: night
 - 2026-12-11 18:52 · sesiones-9 · spec written by Claude (owner away): monthly calendar home, day pages, YAML per day filled by an import script from the editor's uploads; no images or analysis yet (890751a); turn: night
 - 2026-12-11 18:52 · - · one-off daytime runner today 19:00-22:30 (NIGHTQ_START=19:00), then the usual night window
+- 2026-12-11 18:59 · editor-simple · night: Wrote the plan and incorporated three corrections from an independent Codex critique. The task remains spec-approved pending the required Opus review because its network access request was rejected.
