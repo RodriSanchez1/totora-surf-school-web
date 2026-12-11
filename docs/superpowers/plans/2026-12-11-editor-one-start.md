@@ -26,7 +26,7 @@ Paths in the table are relative to `sesiones/`.
 
 ### Task 1 · Carry session cards through the existing data formats · Sonnet
 
-- [ ] Round-trip the optional field through the public log reader. Add the regression below in `review-log.test.ts`. Run `npm test -- src/editor/tests/review-log.test.ts` and observe that `parseLog` drops the field. In `log.ts` add `footage?: Footage[]` to `ReviewLog`. Extract the existing array cleaning in `parseMeta` to `parseFootage(value: unknown): Footage[] | undefined` in `footage.ts` and use it from both readers. Preserve input order, trimmed custom spots, unknown surfer IDs and the current audio metadata parser. Only spread the optional property when an array was supplied. Keep Node consumers able to import the module directly (explicit `.ts` on a new runtime relative import). Run the focused test and `npm test -- src/editor/tests/footage.test.ts`. Both pass.
+- [x] Round-trip the optional field through the public log reader. Add the regression below in `review-log.test.ts`. Run `npm test -- src/editor/tests/review-log.test.ts` and observe that `parseLog` drops the field. In `log.ts` add `footage?: Footage[]` to `ReviewLog`. Extract the existing array cleaning in `parseMeta` to `parseFootage(value: unknown): Footage[] | undefined` in `footage.ts` and use it from both readers. Preserve input order, trimmed custom spots, unknown surfer IDs and the current audio metadata parser. Only spread the optional property when an array was supplied. Keep Node consumers able to import the module directly (explicit `.ts` on a new runtime relative import). Run the focused test and `npm test -- src/editor/tests/footage.test.ts`. Both pass.
 
   ```ts
   it('reads the surf sessions in a new log and accepts an earlier log', () => {

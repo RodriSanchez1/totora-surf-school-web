@@ -59,18 +59,10 @@ export function toMeta(talkDate: string, footage: Footage[], audio?: Record<stri
   return `${JSON.stringify(meta, null, 2)}\n`;
 }
 
-/** Reads a meta file. Cards without a valid day or time are dropped; anything that is not a meta file → null. */
-export function parseMeta(text: string): Meta | null {
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch {
-    return null;
-  }
-  if (!data || typeof data !== 'object') return null;
-  const { talkDate, footage, audio } = data as Record<string, unknown>;
-  if (typeof talkDate !== 'string' || !ISO.test(talkDate) || !Array.isArray(footage)) return null;
-  const cards = footage.flatMap((item): Footage[] => {
+/** Reads an array of footage cards and drops cards without a valid day or time. */
+export function parseFootage(value: unknown): Footage[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((item): Footage[] => {
     if (!item || typeof item !== 'object') return [];
     const { date, time, spot, surfers } = item as Record<string, unknown>;
     if (typeof date !== 'string' || !ISO.test(date) || !isTime(time)) return [];
@@ -83,6 +75,21 @@ export function parseMeta(text: string): Meta | null {
       }),
     ];
   });
+}
+
+/** Reads a meta file. Cards without a valid day or time are dropped; anything that is not a meta file → null. */
+export function parseMeta(text: string): Meta | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== 'object') return null;
+  const { talkDate, footage, audio } = data as Record<string, unknown>;
+  if (typeof talkDate !== 'string' || !ISO.test(talkDate)) return null;
+  const cards = parseFootage(footage);
+  if (!cards) return null;
   const times: Record<string, AudioTimes> = {};
   if (audio && typeof audio === 'object') {
     for (const [name, value] of Object.entries(audio as Record<string, unknown>)) {

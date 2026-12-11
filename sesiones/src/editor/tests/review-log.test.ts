@@ -81,6 +81,33 @@ describe('parseLog', () => {
     expect(parseLog(text)).toEqual(log);
   });
 
+  it('reads the surf sessions in a new log and accepts an earlier log', () => {
+    const date = '2026-10-27';
+    const log = newLog(date, date + '_183012', new Date(date + 'T21:30:12Z'));
+    const footage = [
+      { date, time: 'morning' as const, surfers: ['a'] },
+      { date, time: 'afternoon' as const, spot: 'North', surfers: [] },
+    ];
+    expect(parseLog(toJson({ ...log, footage }))?.footage).toEqual(footage);
+    expect(parseLog(toJson(log))).not.toHaveProperty('footage');
+  });
+
+  it('cleans footage cards in input order and keeps an explicit empty array', () => {
+    const date = '2026-10-27';
+    const log = newLog(date, date + '_183012', new Date(date + 'T21:30:12Z'));
+    const footage = [
+      { date, time: 'afternoon', spot: ' North ', surfers: ['unknown-id', 42] },
+      { date, time: 'night', surfers: [] },
+      { date, time: 'morning', spot: ' ', surfers: [] },
+    ];
+    expect(parseLog(JSON.stringify({ ...log, footage }))?.footage).toEqual([
+      { date, time: 'afternoon', spot: 'North', surfers: ['unknown-id'] },
+      { date, time: 'morning', surfers: [] },
+    ]);
+    expect(parseLog(toJson({ ...log, footage: [] }))?.footage).toEqual([]);
+    expect(parseLog(JSON.stringify({ ...log, footage: {} }))).not.toHaveProperty('footage');
+  });
+
   it('returns null for anything that is not a log', () => {
     expect(parseLog('{')).toBeNull();
     expect(parseLog('{"talkDate":"2026-10-27","footage":[]}')).toBeNull();
