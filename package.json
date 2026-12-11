@@ -9,6 +9,7 @@
     "build:all": "vite build && npm --prefix sesiones run build && rm -rf dist/sesiones && cp -r sesiones/dist dist/sesiones",
     "preview": "vite preview",
     "start": "vite preview",
+    "check": "tsc --noEmit",
     "test": "node --test i18n/*.test.ts"
   },
   "dependencies": {
