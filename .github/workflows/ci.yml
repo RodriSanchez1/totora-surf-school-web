@@ -38,5 +38,8 @@ jobs:
           npm --prefix sesiones run check
           npm --prefix sesiones test
 
+      - name: Check and test the landing
+        run: npm test
+
       - name: Build the landing and the sessions site
         run: npm run build:all
