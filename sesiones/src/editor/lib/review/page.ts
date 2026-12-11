@@ -1632,7 +1632,7 @@ export function init(root: HTMLElement): void {
 
   /** «Abrir una revisión»: the archive folder (picked the first time, else its permission asked), then its reviews. */
   async function openArchived() {
-    if (busy()) return;
+    if (busy() || loadingFolder) return;
     try {
       if (!archiveHandle) keepArchive(await pickArchive());
       else if (!(await canRead(archiveHandle, true))) return say(texts.splitDenied, 'warn');
@@ -1687,35 +1687,41 @@ export function init(root: HTMLElement): void {
   async function openArchivedReview(review: ArchivedReview) {
     archivedDialog.close();
     const archive = archiveHandle;
-    if (busy() || !archive) return;
-    let found: File[];
-    let missing: number;
+    // A folder still loading would take over halfway (its state shown with this review's store, or the reverse).
+    if (busy() || loadingFolder || !archive) return;
+    loadingFolder = true;
     try {
-      ({ found, missing } = await findClips(archive, review.state));
-    } catch (e) {
-      console.error(e);
-      return say(texts.splitDenied, 'warn');
+      let found: File[];
+      let missing: number;
+      try {
+        ({ found, missing } = await findClips(archive, review.state));
+      } catch (e) {
+        console.error(e);
+        return say(texts.splitDenied, 'warn');
+      }
+      await writes;
+      const folder = new FolderStore(review.dir, []);
+      // Media that refuses writes: the work goes to the browser, as for a day folder (said with the rest, below).
+      const readOnly = !(await folder.writable());
+      if (busy()) return;
+      folderHandle = null;
+      dirs = new Map();
+      archived = { label: `${review.day}/${review.folder}` };
+      place = 'folder';
+      store = readOnly ? browser : folder;
+      saveWarned = false;
+      await show(structuredClone(review.state), true);
+      dateInput.value = review.day;
+      await loadFiles(found);
+      const text = [
+        format(texts.archivedOpened, { date: dayMonth(review.day), archive: archive.name }),
+        missing === 0 ? '' : missing === 1 ? texts.archivedMissingOne : format(texts.archivedMissing, { n: missing }),
+        readOnly ? texts.folderReadOnly : '',
+      ];
+      say(text.filter(Boolean).join(' '), readOnly ? 'warn' : 'ok', true);
+    } finally {
+      loadingFolder = false;
     }
-    await writes;
-    const folder = new FolderStore(review.dir, []);
-    // Media that refuses writes: the work goes to the browser, as for a day folder (said with the rest, below).
-    const readOnly = !(await folder.writable());
-    if (busy()) return;
-    folderHandle = null;
-    dirs = new Map();
-    archived = { label: `${review.day}/${review.folder}` };
-    place = 'folder';
-    store = readOnly ? browser : folder;
-    saveWarned = false;
-    await show(structuredClone(review.state), true);
-    dateInput.value = review.day;
-    await loadFiles(found);
-    const text = [
-      format(texts.archivedOpened, { date: dayMonth(review.day), archive: archive.name }),
-      missing === 0 ? '' : missing === 1 ? texts.archivedMissingOne : format(texts.archivedMissing, { n: missing }),
-      readOnly ? texts.folderReadOnly : '',
-    ];
-    say(text.filter(Boolean).join(' '), readOnly ? 'warn' : 'ok', true);
   }
 
   // --- Immersive: only the picture, the tools and the controls ---
