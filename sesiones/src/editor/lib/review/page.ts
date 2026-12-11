@@ -270,6 +270,8 @@ export function init(root: HTMLElement): void {
   let splitting = false;
   /** An upload or a split is running: the state, the folder and the open clip are not to be touched. */
   const busy = () => uploading || splitting;
+  // Finish loading the folder before an upload or split starts using its state and clip list.
+  let loadingFolder = false;
   /** The folder the split archives into, remembered in the browser; null until picked. */
   let archiveHandle: FileSystemDirectoryHandle | null = null;
   /** Non-null while an archived review is open (its clips come from the archive, not from a day folder). */
@@ -477,7 +479,7 @@ export function init(root: HTMLElement): void {
     const finishButton = root.querySelector<HTMLButtonElement>('[data-action="finish"]');
     // Not while lock() holds it: a split reloads the folder (and paints this) before it lets go.
     if (finishButton && !busy()) finishButton.disabled = !pending;
-    dateInput.disabled = !!draft;
+    dateInput.disabled = busy() || !!draft;
     const why = draft ? texts.sessionLocked : '';
     // The reason is for touch and screen readers too, not only a tooltip.
     dateInput.title = why;
@@ -557,6 +559,7 @@ export function init(root: HTMLElement): void {
   function lock(on: boolean) {
     root.dataset.uploading = String(on);
     for (const b of locked()) b.disabled = on;
+    dateInput.disabled = on || !!state.draft;
     tagPicker.setDisabled(on);
     list.inert = on;
   }
@@ -738,6 +741,8 @@ export function init(root: HTMLElement): void {
   }
 
   async function open(entry: Entry, log = true) {
+    // Folder reloads and post-upload deletion can select the first remaining clip while locked.
+    if (log && busy()) return;
     if (current === entry && root.dataset.view === 'ready') return;
     // A hold or drag on the clip being left ends without a seek in the log.
     dropScrub(false);
@@ -1094,13 +1099,15 @@ export function init(root: HTMLElement): void {
   }
 
   async function saveCapture() {
-    if (!current || !video.videoWidth || busy()) return;
+    const entry = current;
+    if (!entry || !video.videoWidth || busy()) return;
     // In slow motion the picture may be the backwards canvas, ahead of the video: capture after the release.
     if (motion.quiet || reverse.showing !== null) return;
-    const clip = current.file.name;
+    const clip = entry.file.name;
     video.pause();
     ensureOpened();
     const blob = await sketch.capture(video);
+    if (busy() || current !== entry) return;
     const d = ensureDraft();
     const n = nextCaptureNumber(d.log);
     const file = captureName(d.log.group, n);
@@ -1157,7 +1164,7 @@ export function init(root: HTMLElement): void {
     if (compact.matches) setOutbox(false);
     video.pause();
     await open(entry);
-    if (current === entry && root.dataset.view === 'ready') video.currentTime = event.t;
+    if (!busy() && current === entry && root.dataset.view === 'ready') video.currentTime = event.t;
   }
 
   // --- Upload ---
@@ -1201,8 +1208,9 @@ export function init(root: HTMLElement): void {
   }
 
   async function finish() {
+    if (busy() || loadingFolder) return;
     if (!pendingCount(state)) return say(texts.nothing, 'warn');
-    if (!deps || !folderId || busy()) return;
+    if (!deps || !folderId) return;
     // Only changed tags and no review yet: the upload is a review with no captures.
     const d = ensureDraft();
     const toDelete = outbox(state, clips.map((c) => c.file.name), 'all').deletes.filter((c) => dirs.has(c));
@@ -1411,21 +1419,28 @@ export function init(root: HTMLElement): void {
     return old;
   }
 
-  async function loadFolder(handle: FileSystemDirectoryHandle) {
-    const found = await videosIn(handle);
-    folderHandle = handle;
-    archived = null;
-    // Names that repeat across subfolders are left out (they cannot be deleted safely, see uniqueDirs).
-    dirs = uniqueDirs(found);
-    await useFolder(handle);
-    await loadFiles(found.map((v) => v.file));
+  async function loadFolder(handle: FileSystemDirectoryHandle, reloadAfterSplit = false) {
+    if (loadingFolder || (busy() && !reloadAfterSplit)) return;
+    loadingFolder = true;
+    try {
+      const found = await videosIn(handle);
+      folderHandle = handle;
+      archived = null;
+      // Names that repeat across subfolders are left out (they cannot be deleted safely, see uniqueDirs).
+      dirs = uniqueDirs(found);
+      await useFolder(handle);
+      await loadFiles(found.map((v) => v.file));
+    } finally {
+      loadingFolder = false;
+    }
   }
 
   async function chooseFolder() {
     // Mid-upload the page is sending this folder's review, mid-split moving its clips: another folder would take over.
-    if (busy()) return;
+    if (busy() || loadingFolder) return;
     try {
       const handle = await pickFolder();
+      if (busy() || loadingFolder) return;
       void browser?.saveFolder(handle).catch(() => {});
       $('[data-action="reopen"]').hidden = true;
       await loadFolder(handle);
@@ -1435,10 +1450,10 @@ export function init(root: HTMLElement): void {
   }
 
   async function reopen() {
-    if (busy()) return;
+    if (busy() || loadingFolder) return;
     const handle = await browser?.folder();
-    if (!handle) return;
-    if (await canRead(handle, true)) {
+    if (!handle || busy() || loadingFolder) return;
+    if ((await canRead(handle, true)) && !busy() && !loadingFolder) {
       $('[data-action="reopen"]').hidden = true;
       await loadFolder(handle);
     }
@@ -1485,7 +1500,7 @@ export function init(root: HTMLElement): void {
   async function split() {
     const day = folderHandle;
     const dayStore = store;
-    if (busy() || !day || !dayStore || place !== 'folder' || archived) return;
+    if (busy() || loadingFolder || !day || !dayStore || place !== 'folder' || archived) return;
     if (splitWaits()) return say(texts.splitWaitUpload, 'warn');
     let handle = archiveHandle;
     try {
@@ -1512,7 +1527,7 @@ export function init(root: HTMLElement): void {
       }),
       confirm: texts.splitYes,
     });
-    if (!yes || busy() || folderHandle !== day || store !== dayStore) return;
+    if (!yes || busy() || loadingFolder || folderHandle !== day || store !== dayStore) return;
     splitting = true;
     lock(true);
     // The panel would cover the progress toast.
@@ -1536,12 +1551,12 @@ export function init(root: HTMLElement): void {
         onProgress: (i, n) => say(format(texts.splitProgress, { i, n }), 'ok', true),
       });
       // Moved clips leave the list; with .analysis/ archived, what is left starts a fresh review.
-      await loadFolder(day);
+      await loadFolder(day, true);
       splitMessage(result, archive);
     } catch (e) {
       console.error(e);
       say(texts.splitArchiveFailed, 'error', true);
-      await loadFolder(day).catch((err) => console.error(err));
+      await loadFolder(day, true).catch((err) => console.error(err));
     } finally {
       splitting = false;
       lock(false);
@@ -1999,7 +2014,7 @@ export function init(root: HTMLElement): void {
 
   // A disabled select takes no taps, so the label says why it is locked.
   field.addEventListener('click', () => {
-    if (dateInput.disabled) say(texts.sessionLocked, 'warn');
+    if (state.draft && !busy()) say(texts.sessionLocked, 'warn');
   });
 
   filesInput.addEventListener('change', (e) => {
