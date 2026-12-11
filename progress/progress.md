@@ -18,7 +18,7 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - worktree: .claude/worktrees/editor-6
 
 #### editor-7 · Split clips by student and archive the review
-- stage: blocked
+- stage: planned
 - turn: day
 - issue: #7
 - base: feat/editor-7
@@ -26,7 +26,6 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - plan: docs/superpowers/plans/2026-12-08-editor-split-by-student.md
 - branch: feat/editor-7
 - worktree: .claude/worktrees/editor-7
-- question: After a split moves its first clip, should the review always finish in its original archive even if the default changes, or should archive changes be blocked until the split finishes?
 
 #### editor-11 · Drone videos in the editor
 - stage: brainstorm
@@ -125,3 +124,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-10 23:32 · editor-7 · night: Completed Task 6 Step 2 and ticked its checkbox. Fixed stale split controls when reopening an empty folder. Focused visibility checks, all 374 tests, the type check, and the build passed. The sandbox prevented a Chromium screenshot. The stage remains planned.
 - 2026-12-11 00:04 · editor-7 · night: Completed and checked Task 6 Step 3. The split releases playback and thumbnail files, rechecks pending uploads after confirmation, and can finish archiving after all clips have moved. All 12 focused checks, 374 suite tests, the type check, and the build passed. Chromium was blocked by the sandbox. The stage remains planned. Step 4 should account for clips already moved if the archive folder changes mid-split.
 - 2026-12-11 00:31 · editor-7 · night: Task 6 Step 4 remains unchecked at 21a5746. A focused test reproduced a missing clip when an interrupted split resumed in a different archive. The worktree is clean.
+- 2026-12-11 13:17 · editor-7 · Owner chose to finish interrupted splits in their original archive. Task 6 Step 4 implemented on local feat/editor-7, including recovery after a move before its record is saved. 383 tests, Astro check and build passed. Next: Task 6 Step 5 (6eedd72).
