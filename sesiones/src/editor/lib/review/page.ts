@@ -628,6 +628,7 @@ export function init(root: HTMLElement): void {
     thumbUrls = [];
     clips = [];
     current = null;
+    paintSplit();
     list.replaceChildren();
     root.dataset.hasClips = files.length ? 'true' : 'false';
     const note = $('[data-empty-note]');
