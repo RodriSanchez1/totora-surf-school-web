@@ -2,6 +2,8 @@
 
 > **For agentic workers:** Use superpowers:subagent-driven-development. Each unchecked box is one independently verifiable Night Queue unit. Run the indicated check and inspect its result before ticking the box. The host commits the verified unit.
 
+> **Codex runs:** when this unit runs on Codex, implement it yourself. Do not dispatch Claude subagents (Sonnet, Opus, Haiku): the sandbox cannot reach them, and the model names per task only apply to Claude runs. Where the procedure asks for an Opus critique or review, an independent Codex reviewer in the same run replaces it; say so in the report. The owner approved this on 2026-12-11.
+
 **Goal:** A coach can describe a surf session and open its videos from one card. The same session follows the review, the archive and any recording.
 
 **Architecture:** Give each live VideoReview one mounted footage form. Move it between the empty state and the session popover. Keep setup edits in that form until the review has a storage destination. Save the cards on the existing version 1 review log, and snapshot them when starting audio or finishing an upload.
