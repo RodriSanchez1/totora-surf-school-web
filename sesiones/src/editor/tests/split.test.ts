@@ -79,6 +79,51 @@ describe.each([
     expect(parseState(await text(t.arch, ['Registro', D, 'analisis', 'review.json']))).toEqual(r.state);
   });
 
+  it('retries a journaled move when the source remains in a nested day folder', async () => {
+    const t = setup(opts);
+    t.sub.entries.set('a.MP4', t.day.entries.get('a.MP4')!);
+    t.day.entries.delete('a.MP4');
+    t.dirs.set('a.MP4', t.sub.handle);
+    let saved = '';
+    t.run.save = async (next) => {
+      saved = JSON.stringify(next);
+      throw new Error('interrupted');
+    };
+    expect((await runSplit(t.run)).failed).toEqual(['a.MP4']);
+    expect(at(t.sub, ['a.MP4'])).toBeDefined();
+    const resumed = await runSplit({ ...t.run, state: parseState(saved), save: async () => {} });
+    expect(resumed.done).toEqual(['a.MP4']);
+    expect(at(t.sub, ['a.MP4'])).toBeUndefined();
+    expect(resumed.analysis).toBe(`Registro/${D}/analisis`);
+  });
+
+  it('recovers the exact collision-renamed paths when the last move succeeds and the record write fails', async () => {
+    const t = setup(opts);
+    t.items[0].targets.push(['Alumnos', 'Beto', D]);
+    const students = await t.arch.getDirectoryHandle('Alumnos', { create: true });
+    const student = await students.getDirectoryHandle('Beto', { create: true });
+    const date = await student.getDirectoryHandle(D, { create: true });
+    date.entries.set('a.MP4', blob(9, 8, 7));
+    let saved = '';
+    t.run.save = async (next) => {
+      if (next.split) throw new Error('disk');
+      saved = JSON.stringify(next);
+    };
+    expect((await runSplit(t.run)).failed).toEqual(['a.MP4']);
+    expect(at(t.day, ['a.MP4'])).toBeUndefined();
+    const retry = { ...t.run, items: [], dirs: new Map(), state: parseState(saved), save: async () => {} };
+    // Same size, different contents: a changed destination cannot complete the review.
+    date.entries.set('a-2.MP4', blob(7, 7, 7));
+    expect((await runSplit(retry)).failed).toEqual(['a.MP4']);
+    expect(at(t.day, ['.analysis'])).toBeDefined();
+    date.entries.set('a-2.MP4', blob(1, 2, 3));
+    const resumed = await runSplit(retry);
+    expect(resumed.done).toEqual(['a.MP4']);
+    expect(resumed.state.split!['a.MP4'].to).toEqual([`Alumnos/Ana/${D}/a.MP4`, `Alumnos/Beto/${D}/a-2.MP4`]);
+    expect(resumed.state.splitPending).toBeUndefined();
+    expect(resumed.analysis).toBe(`Registro/${D}/analisis`);
+  });
+
   it('copies to every student and keeps item order in to', async () => {
     const t = setup(opts);
     t.items[0].targets = [['Alumnos', 'Ana', D], ['Alumnos', 'Beto', D]];
@@ -92,7 +137,7 @@ describe.each([
 });
 
 describe('runSplit', () => {
-  it('fails a clip when save rejects and keeps .analysis', async () => {
+  it('keeps the source and .analysis when the intent cannot be saved', async () => {
     const t = setup();
     t.run.save = async () => {
       throw new Error('disk');
@@ -100,7 +145,8 @@ describe('runSplit', () => {
     const r = await runSplit(t.run);
     expect(r.failed).toEqual(['a.MP4']);
     expect(r.done).toEqual([]);
-    expect(at(t.arch, ['Alumnos', 'Ana', D, 'a.MP4'])).toBeDefined();
+    expect(at(t.arch, ['Alumnos', 'Ana', D, 'a.MP4'])).toBeUndefined();
+    expect(at(t.day, ['a.MP4'])).toBeDefined();
     expect(at(t.day, ['.analysis'])).toBeDefined();
   });
 
@@ -234,7 +280,8 @@ describe('runSplit', () => {
     t.dirs.set('b.MP4', t.day.handle);
     t.items.push({ clip: 'b.MP4', day: D, targets: [['Alumnos', 'Ana', D]], captures: [] });
     await runSplit(t.run);
-    expect(t.saves.length).toBe(2);
+    expect(t.saves.length).toBe(4);
+    expect(t.saves.map((s) => Object.keys(s.splitPending ?? {}))).toEqual([['a.MP4'], [], ['b.MP4'], []]);
     expect(t.progress).toEqual([[1, 3], [2, 3], [3, 3]]);
   });
 
@@ -243,7 +290,7 @@ describe('runSplit', () => {
     t.day.entries.set('del.MP4', file('del.MP4', 1, 5));
     t.run.state = { ...baseState(), clips: { 'del.MP4': { surfers: ['s1'], kinds: ['delete'] } } };
     t.run.save = async (s) => {
-      if (s.clips['del.MP4'] && !s.split) throw new Error('disk');
+      if (s.clips['del.MP4'] && !s.split && !s.splitPending) throw new Error('disk');
       t.saves.push(s);
     };
     const r = await runSplit(t.run);

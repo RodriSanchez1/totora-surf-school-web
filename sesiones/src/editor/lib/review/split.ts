@@ -2,10 +2,10 @@
  * Runs a split: moves each planned clip into the archive (a folder per student, or the shared record), then files
  * the review's .analysis/ folder under Registro/<date>/analisis. Pure logic over directory handles.
  */
-import { copyTree, dirAt, fileAt, placeFile, writeText, type Mover } from './archive-fs';
+import { clipFingerprint, copyTree, dirAt, fileAt, placeFile, writeText, type Mover } from './archive-fs';
 import { ANALYSIS_DIR } from './folder-store';
 import { ANALISIS, CAPTURAS, REGISTRO, leftover, numbered, type SplitItem } from './split-plan';
-import { markSplit, parseState, reviewId, type FolderState } from './state';
+import { markSplit, parseState, reviewId, type FolderState, type SplitRecord } from './state';
 
 type Dir = FileSystemDirectoryHandle;
 
@@ -77,20 +77,75 @@ async function archiveAnalysis(run: SplitRun, state: FolderState, archived: (pat
 export async function runSplit(run: SplitRun): Promise<SplitResult> {
   const now = run.now ?? (() => new Date().toISOString());
   const mover: Mover = { canMove: null };
-  const total = run.items.length + 1;
+  const pending = Object.entries(run.state.splitPending ?? {});
+  const items = run.items.filter(({ clip }) => !run.state.splitPending?.[clip]);
+  const total = pending.length + items.length + 1;
   let state = run.state;
   const done: string[] = [];
   const failed: string[] = [];
   const repeated: string[] = [];
 
-  for (const [i, item] of run.items.entries()) {
+  async function save(next: FolderState) {
+    await run.save(next);
+    state = next;
+  }
+
+  async function finish(clip: string, record: SplitRecord) {
+    const { splitPending, ...rest } = state;
+    const remaining = { ...splitPending };
+    delete remaining[clip];
+    const next = markSplit(rest, clip, record);
+    if (Object.keys(remaining).length) next.splitPending = remaining;
+    await save(next);
+    done.push(clip);
+  }
+
+  // Earlier student copies have finished. Journal their actual paths and the collision-resolved last
+  // target before placeFile can remove the source, including when the target already contains the clip.
+  async function moveLast(from: Dir, source: string[], clip: string, folder: Dir, target: string[],
+    fingerprint: string, record: SplitRecord) {
+    await placeFile(from, clip, folder, 'move', mover, async (name) => {
+      const to = [...record.to.slice(0, -1), [...target, name].join('/')];
+      const intent = { source, fingerprint, record: { ...record, to } };
+      await save({ ...state, splitPending: { ...state.splitPending, [clip]: intent } });
+    });
+    await finish(clip, state.splitPending![clip].record);
+  }
+
+  for (const [i, [clip, intent]] of pending.entries()) {
+    try {
+      const { source, fingerprint, record } = intent;
+      const original = await fileAt(run.day, [...source, clip]);
+      // With a source, placeFile can retry the final move. Without it, every recorded copy must match.
+      for (const path of original ? record.to.slice(0, -1) : record.to) {
+        const file = await fileAt(run.archive, path.split('/'));
+        if (!file || await clipFingerprint(file) !== fingerprint) throw new Error(`Incomplete archived clip: ${path}`);
+      }
+      if (original) {
+        if (await clipFingerprint(original) !== fingerprint) throw new Error(`Source clip changed: ${clip}`);
+        const from = (await dirAt(run.day, source, false))!;
+        const target = record.to[record.to.length - 1].split('/').slice(0, -1);
+        const folder = (await dirAt(run.archive, target, true))!;
+        await moveLast(from, source, clip, folder, target, fingerprint, record);
+      } else {
+        await finish(clip, record);
+      }
+    } catch {
+      failed.push(clip);
+    }
+    run.onProgress(i + 1, total);
+  }
+
+  for (const [i, item] of items.entries()) {
     try {
       const from = run.dirs.get(item.clip);
       if (!from) {
         repeated.push(item.clip);
         throw new Error(`${item.clip} is not in a single folder`);
       }
-      const modified = (await (await from.getFileHandle(item.clip)).getFile()).lastModified;
+      const file = await (await from.getFileHandle(item.clip)).getFile();
+      const source = await run.day.resolve(from);
+      if (!source) throw new Error(`Missing source folder for ${item.clip}`);
       const folders: Dir[] = [];
       for (const target of item.targets) folders.push((await dirAt(run.archive, target, true))!);
       if (item.captures.length) {
@@ -102,18 +157,19 @@ export async function runSplit(run: SplitRun): Promise<SplitResult> {
         }
       }
       const to: string[] = [];
-      for (const [t, target] of item.targets.entries()) {
-        const last = t === item.targets.length - 1;
-        const placed = await placeFile(from, item.clip, folders[t], last ? 'move' : 'copy', mover);
+      for (const [t, target] of item.targets.slice(0, -1).entries()) {
+        const placed = await placeFile(from, item.clip, folders[t], 'copy', mover);
         to.push([...target, placed].join('/'));
       }
-      state = markSplit(state, item.clip, { at: now(), to, modified });
-      await run.save(state);
-      done.push(item.clip);
+      const last = item.targets.length - 1;
+      const target = item.targets[last];
+      to.push([...target, item.clip].join('/'));
+      await moveLast(from, source, item.clip, folders[last], target, await clipFingerprint(file),
+        { at: now(), to, modified: file.lastModified });
     } catch {
       failed.push(item.clip);
     }
-    run.onProgress(i + 1, total);
+    run.onProgress(pending.length + i + 1, total);
   }
 
   let analysis: string | null = null;

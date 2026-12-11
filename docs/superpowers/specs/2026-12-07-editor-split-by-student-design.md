@@ -163,7 +163,8 @@ each `to` a path relative to the archive folder (`Alumnos/Ana Pérez/2026-12-07/
 `Registro/2026-12-07/extras/C0240.MP4`). A rerun after an interruption skips what is done. Once
 `.analysis/` is archived, the day folder holds only untagged clips; the page closes that review and says
 where it went. If the run is interrupted before `.analysis/` moves, the review is still in the day folder
-and the action can run again.
+and the action can run again. Once a clip has moved, the review finishes in the same archive folder,
+even if the editor is closed and the default archive is changed. New splits use the new default.
 
 ### Opening an archived review
 

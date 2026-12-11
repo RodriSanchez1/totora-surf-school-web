@@ -20,6 +20,7 @@ import { askWrite, canPickFolder, canRead, isVideo, pickFolder, removeVideos, un
 import { FolderStore } from './folder-store';
 import { apart, pickArchive } from './archive-fs';
 import { findClips, listArchived, type ArchivedReview } from './archived';
+import { matchesSplitArchive, pinSplitArchive, resumingSplit, splitDestination } from './split-archive';
 import { runSplit, type SplitResult } from './split';
 import { planSplit, reviewDay, studentFolders, summarize } from './split-plan';
 import {
@@ -129,6 +130,8 @@ export interface Texts {
   splitArchiveFailed: string;
   splitNested: string;
   splitDenied: string;
+  splitOriginal: string;
+  splitPickOriginal: string;
   splitNote: string;
   openArchived: string;
   archivedClips: string;
@@ -511,7 +514,7 @@ export function init(root: HTMLElement): void {
 
   // A run may have moved every clip before it could archive the review itself.
   function hasSplitWork(items: ReturnType<typeof splitItems>) {
-    return items.length > 0 || Object.keys(state.split ?? {}).length > 0;
+    return items.length > 0 || Object.keys(state.split ?? {}).length > 0 || Object.keys(state.splitPending ?? {}).length > 0;
   }
 
   /** The archive buttons (only where a folder can be picked) and the note on a clip that was already split. */
@@ -1511,10 +1514,16 @@ export function init(root: HTMLElement): void {
     const dayStore = store;
     if (busy() || loadingFolder || !day || !dayStore || place !== 'folder' || archived) return;
     if (splitWaits()) return say(texts.splitWaitUpload, 'warn');
-    let handle = archiveHandle;
+    const resuming = resumingSplit(state);
+    let handle: FileSystemDirectoryHandle | null;
     try {
-      if (!handle) handle = await pickArchive();
-      else if (!(await canRead(handle, true))) return say(texts.splitDenied, 'warn');
+      handle = await splitDestination(state, archiveHandle, async (id) => browser?.splitArchive(id).catch(() => undefined));
+      if (handle && !resuming && !(await canRead(handle, true))) return say(texts.splitDenied, 'warn');
+      if (!handle) {
+        if (resuming && !(await ask(confirmDialog, { title: texts.splitTitle, body: texts.splitOriginal, confirm: texts.splitPickOriginal }))) return;
+        handle = await pickArchive();
+        if (!(await matchesSplitArchive(state, handle))) return say(texts.splitOriginal, 'warn', true);
+      }
       // A refused folder just picked is neither kept nor saved; a remembered one waits for «change folder».
       if (!(await apart(day, handle))) return say(texts.splitNested, 'warn', true);
     } catch (e) {
@@ -1523,7 +1532,7 @@ export function init(root: HTMLElement): void {
     }
     if (busy() || loadingFolder || folderHandle !== day || store !== dayStore) return;
     const archive = handle;
-    keepArchive(archive);
+    if (!resuming && !archiveHandle) keepArchive(archive);
     const planned = splitItems();
     if (!hasSplitWork(planned)) return;
     const sum = summarize(planned);
@@ -1549,6 +1558,16 @@ export function init(root: HTMLElement): void {
     try {
       await letGo();
       await writes;
+      // Commit the destination before any copy or move, even when no clip has finished yet.
+      try {
+        const pinned = await pinSplitArchive(state, archive, (next) => dayStore.saveState(next));
+        state = pinned;
+        await browser?.saveSplitArchive(pinned.splitArchive, archive).catch(() => {});
+      } catch (e) {
+        console.error(e);
+        await loadFolder(day, true);
+        return say(texts.saveFailed, 'error', true);
+      }
       const result = await runSplit({
         day,
         dirs,

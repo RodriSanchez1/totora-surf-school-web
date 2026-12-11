@@ -146,6 +146,8 @@ const es = {
   'review.splitRepeated': 'Hay clips con el mismo nombre en dos carpetas: {names}. Cambiale el nombre a uno y volvé a repartir.',
   'review.splitArchiveFailed': 'Los clips ya están repartidos, pero el análisis no se pudo archivar. Volvé a repartir para terminar.',
   'review.splitNested': 'La carpeta de archivo no puede estar dentro de la carpeta de clips, ni contenerla. Elegí otra.',
+  'review.splitPickOriginal': 'Elegir carpeta original',
+  'review.splitOriginal': 'Para continuar, elegí la carpeta de archivo donde empezaste a repartir estos clips.',
   'review.splitDenied': 'Sin permiso para escribir en la carpeta de archivo.',
   'review.splitNote': 'Este clip ya está repartido: cambiar quién surfea no lo mueve de carpeta.',
   'review.openArchived': 'Abrir una revisión',

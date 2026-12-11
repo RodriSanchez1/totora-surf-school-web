@@ -70,6 +70,13 @@ async function sameBytes(a: Blob, b: Blob): Promise<boolean> {
   return true;
 }
 
+/** Size and a digest of the same edge bytes used to recognize an existing clip. */
+export async function clipFingerprint(file: Blob): Promise<string> {
+  const sample = file.size <= 2 * EDGE ? file : new Blob([file.slice(0, EDGE), file.slice(-EDGE)]);
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', await sample.arrayBuffer()));
+  return file.size + ':' + Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
 async function existing(dir: Dir, name: string): Promise<File | null> {
   try {
     return await (await dir.getFileHandle(name)).getFile();
@@ -110,7 +117,7 @@ async function copyFile(file: File, dir: Dir, name: string): Promise<void> {
  * different clip gets a number; the same clip (same size and edges) counts as placed; a 0-byte file (a cut
  * copy) is overwritten. In move mode the source goes away only once the target is checked.
  */
-export async function placeFile(from: Dir, name: string, to: Dir, mode: 'copy' | 'move', mover: Mover): Promise<string> {
+export async function placeFile(from: Dir, name: string, to: Dir, mode: 'copy' | 'move', mover: Mover, beforeMove?: (target: string) => Promise<void>): Promise<string> {
   const handle = (await from.getFileHandle(name)) as MovableFile;
   const file = await handle.getFile();
   const sourceSize = file.size;
@@ -120,11 +127,22 @@ export async function placeFile(from: Dir, name: string, to: Dir, mode: 'copy' |
     const there = await existing(to, target);
     if (!there || there.size === 0) break;
     if (await sameBytes(file, there)) {
-      if (mode === 'move') await from.removeEntry(name);
+      if (mode === 'move') {
+        if (beforeMove) {
+          await beforeMove(target);
+          const checked = await existing(to, target);
+          if (!checked || !(await sameBytes(file, checked))) throw new Error(`Destination changed: ${target}`);
+        }
+        await from.removeEntry(name);
+      }
       return target;
     }
   }
 
+  if (mode === 'move' && beforeMove) {
+    await beforeMove(target);
+    if ((await existing(to, target))?.size) throw new Error(`Destination changed: ${target}`);
+  }
   if (mode === 'move' && mover.canMove !== false && handle.move) {
     let moved = false;
     try {

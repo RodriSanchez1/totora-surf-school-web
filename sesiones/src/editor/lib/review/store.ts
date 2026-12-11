@@ -129,6 +129,14 @@ export class ReviewStore implements StateStore {
     return this.#put(KV, ARCHIVE, handle);
   }
 
+  splitArchive(id: string): Promise<FileSystemDirectoryHandle | undefined> {
+    return this.#get(KV, `split-archive:${id}`);
+  }
+
+  saveSplitArchive(id: string, handle: FileSystemDirectoryHandle): Promise<void> {
+    return this.#put(KV, `split-archive:${id}`, handle);
+  }
+
   /** A clip's thumbnail kept from an earlier visit, by thumbKey. Reading it counts as using it. */
   async thumb(key: string, now = Date.now()): Promise<SavedThumb | undefined> {
     const saved = await this.#get<SavedThumb>(THUMBS, key);

@@ -46,6 +46,10 @@ export interface FolderState {
   draft: Draft | null;
   /** Reviews already in Drive, oldest first. */
   uploads: Upload[];
+  /** Identity of the archive selected before the first clip moves. */
+  splitArchive?: string;
+  /** Final moves prepared on disk but awaiting confirmation, by clip name. */
+  splitPending?: Record<string, { source: string[]; fingerprint: string; record: SplitRecord }>;
   /** Clips already moved to the archive, by clip file name. Absent in files from before the split. */
   split?: Record<string, SplitRecord>;
 }
