@@ -13,7 +13,6 @@ import {
   markSplit,
   parseState,
   pendingClips,
-  reviewId,
   setTags,
   uploadedCaptures,
   withDelete,
@@ -194,12 +193,5 @@ describe('split', () => {
     expect('split' in parseState(JSON.stringify(emptyState()))).toBe(false);
     const withSplit = markSplit(emptyState(), 'a.MP4', record);
     expect(parseState(JSON.stringify(withSplit)).split).toEqual({ 'a.MP4': record });
-  });
-  it('reviewId prefers the first upload, then the draft, else null', () => {
-    const draft = { log: newLog('2026-12-07', 'draft-g', new Date()), sessions: {}, uploaded: [] };
-    const up = (group: string) => ({ group, talkDate: '2026-12-07', at: 'x', captures: [], clips: {} });
-    expect(reviewId({ ...emptyState(), draft, uploads: [up('first'), up('second')] })).toBe('first');
-    expect(reviewId({ ...emptyState(), draft })).toBe('draft-g');
-    expect(reviewId(emptyState())).toBeNull();
   });
 });

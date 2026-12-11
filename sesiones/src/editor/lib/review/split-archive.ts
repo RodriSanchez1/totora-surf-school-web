@@ -53,10 +53,20 @@ async function identifyArchive(archive: Dir): Promise<string> {
   return id;
 }
 
-/** Commit the archive identity in the day folder before allowing the first copy or move. */
-export async function pinSplitArchive(state: FolderState, archive: Dir, save: (state: FolderState) => Promise<void>): Promise<FolderState & { splitArchive: string }> {
-  if (state.splitArchive) return { ...state, splitArchive: state.splitArchive };
-  const pinned = { ...state, splitArchive: await identifyArchive(archive) };
+type Pinned = FolderState & { splitArchive: string; splitId: string };
+
+/**
+ * Commit the archive identity and this run's id in the day folder before allowing the first copy or move.
+ * A split interrupted before run ids existed gets a fresh one: at worst its review is archived a second time
+ * in a new analisis folder, never over another review's.
+ */
+export async function pinSplitArchive(state: FolderState, archive: Dir, save: (state: FolderState) => Promise<void>): Promise<Pinned> {
+  if (state.splitArchive && state.splitId) return { ...state, splitArchive: state.splitArchive, splitId: state.splitId };
+  const pinned = {
+    ...state,
+    splitArchive: state.splitArchive ?? await identifyArchive(archive),
+    splitId: state.splitId ?? crypto.randomUUID(),
+  };
   await save(pinned);
   return pinned;
 }

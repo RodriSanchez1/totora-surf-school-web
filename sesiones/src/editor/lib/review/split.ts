@@ -5,7 +5,7 @@
 import { clipFingerprint, copyTree, dirAt, fileAt, placeFile, writeText, type Mover } from './archive-fs';
 import { ANALYSIS_DIR } from './folder-store';
 import { ANALISIS, CAPTURAS, REGISTRO, leftover, numbered, type SplitItem } from './split-plan';
-import { markSplit, parseState, reviewId, type FolderState, type SplitRecord } from './state';
+import { markSplit, parseState, type FolderState, type SplitRecord } from './state';
 
 type Dir = FileSystemDirectoryHandle;
 
@@ -45,12 +45,16 @@ export interface SplitResult {
 
 const isStudent = (target: string[]) => target[0] !== REGISTRO;
 
-/** Whether the archived review.json at path is the same review as `state` (a damaged one counts as another). */
+/**
+ * Whether the archived review.json at path was written by this same split run, null when there is none. Only a
+ * matching split id counts: a missing id (an unpinned run, an older file) or a damaged file is another review.
+ */
 async function sameReview(archive: Dir, path: string[], state: FolderState): Promise<boolean | null> {
   const file = await fileAt(archive, path);
   if (!file) return null;
+  if (!state.splitId) return false;
   try {
-    return reviewId(parseState(await file.text())) === reviewId(state);
+    return parseState(await file.text()).splitId === state.splitId;
   } catch {
     return false;
   }
@@ -130,7 +134,8 @@ export async function runSplit(run: SplitRun): Promise<SplitResult> {
       } else {
         await finish(clip, record);
       }
-    } catch {
+    } catch (e) {
+      console.error(`Split: could not finish moving ${clip}`, e);
       failed.push(clip);
     }
     run.onProgress(i + 1, total);
@@ -148,12 +153,18 @@ export async function runSplit(run: SplitRun): Promise<SplitResult> {
       if (!source) throw new Error(`Missing source folder for ${item.clip}`);
       const folders: Dir[] = [];
       for (const target of item.targets) folders.push((await dirAt(run.archive, target, true))!);
-      if (item.captures.length) {
-        const source = await dirAt(run.day, [ANALYSIS_DIR, 'captures'], false);
+      // A capture listed but not on disk (its write failed) is only a bonus copy: it never holds the clip back.
+      const pictures = item.captures.length ? await dirAt(run.day, [ANALYSIS_DIR, 'captures'], false) : null;
+      const present: string[] = [];
+      for (const name of item.captures) {
+        if (pictures && await fileAt(pictures, [name])) present.push(name);
+        else console.warn(`Split: capture ${name} of ${item.clip} is missing, moving the clip without it`);
+      }
+      if (present.length) {
         for (const [t, target] of item.targets.entries()) {
           if (!isStudent(target)) continue;
           const pics = (await dirAt(folders[t], [CAPTURAS], true))!;
-          for (const name of item.captures) await placeFile(source!, name, pics, 'copy', mover);
+          for (const name of present) await placeFile(pictures!, name, pics, 'copy', mover);
         }
       }
       const to: string[] = [];
@@ -166,11 +177,16 @@ export async function runSplit(run: SplitRun): Promise<SplitResult> {
       to.push([...target, item.clip].join('/'));
       await moveLast(from, source, item.clip, folders[last], target, await clipFingerprint(file),
         { at: now(), to, modified: file.lastModified });
-    } catch {
+    } catch (e) {
+      console.error(`Split: could not move ${item.clip}`, e);
       failed.push(item.clip);
     }
     run.onProgress(pending.length + i + 1, total);
   }
+
+  if (mover.canMove === true) console.info('Split: clips moved with move()');
+  else if (mover.canMove === false) console.info('Split: move() not used, clips copied then removed:', mover.fallback);
+  else console.info('Split: move() was not tried (no clip reached its final move)');
 
   let analysis: string | null = null;
   let analysisError: unknown | null = null;

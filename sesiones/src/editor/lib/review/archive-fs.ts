@@ -7,6 +7,8 @@ import { numbered } from './split-plan';
 /** Whether the browser's native move works, shared across a run: null = not tried yet. */
 export interface Mover {
   canMove: boolean | null;
+  /** Why the run fell back to copy + remove (the error move() threw, or that it is missing), for the log. */
+  fallback?: unknown;
 }
 
 type Dir = FileSystemDirectoryHandle;
@@ -152,10 +154,12 @@ export async function placeFile(from: Dir, name: string, to: Dir, mode: 'copy' |
     } catch (e) {
       if (e instanceof TypeError || isError(e, 'NotSupportedError')) {
         mover.canMove = false;
+        mover.fallback = e;
       } else {
         const sourceThere = (await existing(from, name)) !== null;
         const targetFree = ((await existing(to, target))?.size ?? 0) === 0;
         if (!sourceThere || !targetFree) throw e;
+        console.warn(`Split: move() failed for ${name}, copying it instead`, e);
       }
     }
     if (moved) {
@@ -165,6 +169,7 @@ export async function placeFile(from: Dir, name: string, to: Dir, mode: 'copy' |
       return target;
     }
   } else if (mode === 'move') {
+    if (mover.canMove !== false) mover.fallback = 'this browser has no FileSystemFileHandle.move()';
     mover.canMove = false;
   }
 

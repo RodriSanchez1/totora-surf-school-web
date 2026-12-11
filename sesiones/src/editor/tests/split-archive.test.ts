@@ -48,6 +48,27 @@ describe('the archive of an interrupted split', () => {
     expect(await matchesSplitArchive(old, original.handle)).toBe(true);
   });
 
+  it('gives each split its own id, kept across reruns', async () => {
+    const archive = new FakeDir('archive').handle;
+    const a = await pinSplitArchive(emptyState(), archive, noSave);
+    const b = await pinSplitArchive(emptyState(), archive, noSave);
+    expect(a.splitId).toBeTruthy();
+    expect(b.splitId).toBeTruthy();
+    expect(a.splitId).not.toBe(b.splitId);
+    expect(a.splitArchive).toBe(b.splitArchive);
+    expect((await pinSplitArchive(a, archive, noSave)).splitId).toBe(a.splitId);
+  });
+
+  it('gives an id to a split interrupted before split ids existed, and saves it before resuming', async () => {
+    const archive = new FakeDir('archive').handle;
+    const { splitId: _drop, ...old } = await pinSplitArchive(emptyState(), archive, noSave);
+    let saved = '';
+    const resumed = await pinSplitArchive(old, archive, async (s) => { saved = JSON.stringify(s); });
+    expect(resumed.splitArchive).toBe(old.splitArchive);
+    expect(resumed.splitId).toBeTruthy();
+    expect(parseState(saved).splitId).toBe(resumed.splitId);
+  });
+
   it('stops when the day folder cannot save the destination', async () => {
     await expect(pinSplitArchive(emptyState(), new FakeDir('archive').handle, async () => {
       throw new Error('disk');

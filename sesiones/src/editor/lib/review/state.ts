@@ -48,6 +48,11 @@ export interface FolderState {
   uploads: Upload[];
   /** Identity of the archive selected before the first clip moves. */
   splitArchive?: string;
+  /**
+   * Identity of this split run, set with splitArchive and written into the archived review.json. An analisis
+   * folder is reused only by the run with the same id. Absent in files from before it existed.
+   */
+  splitId?: string;
   /** Final moves prepared on disk but awaiting confirmation, by clip name. */
   splitPending?: Record<string, { source: string[]; fingerprint: string; record: SplitRecord }>;
   /** Clips already moved to the archive, by clip file name. Absent in files from before the split. */
@@ -96,11 +101,6 @@ export function uploadedCaptures(state: FolderState): CaptureEvent[] {
 /** Draft captures, then uploaded ones: all can be opened. */
 export function allCaptures(state: FolderState): CaptureEvent[] {
   return [...draftCaptures(state), ...uploadedCaptures(state)];
-}
-
-/** The same review across reruns: the first upload's group, else the draft's. */
-export function reviewId(state: FolderState): string | null {
-  return state.uploads[0]?.group ?? state.draft?.log.group ?? null;
 }
 
 /** Notes that a clip left for the archive; the tags stay. */

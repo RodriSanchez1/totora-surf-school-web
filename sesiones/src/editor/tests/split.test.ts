@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeDir } from './fake-fs';
 import { runSplit, type SplitRun } from '../lib/review/split';
+import { pinSplitArchive } from '../lib/review/split-archive';
 import { leftover, type SplitItem } from '../lib/review/split-plan';
 import { parseState, type FolderState } from '../lib/review/state';
 
@@ -58,6 +59,7 @@ function setup(opts: { move?: boolean } = {}) {
 afterEach(() => {
   FakeDir.failWrites.clear();
   FakeDir.truncateMoves.clear();
+  vi.restoreAllMocks();
 });
 
 describe.each([
@@ -200,9 +202,9 @@ describe('runSplit', () => {
   it('reuses the analysis folder of an interrupted run and overwrites its review.json', async () => {
     const t = setup();
     t.items.length = 0;
-    t.run.state = { ...baseState(), split: { 'a.MP4': { at: 'T', to: ['x'], modified: 1 } } };
+    t.run.state = { ...baseState(), splitId: 'run-1', split: { 'a.MP4': { at: 'T', to: ['x'], modified: 1 } } };
     const half = new FakeDir('analisis');
-    half.entries.set('review.json', new Blob([JSON.stringify({ ...baseState(), clips: { z: { surfers: [], kinds: [] } } })]));
+    half.entries.set('review.json', new Blob([JSON.stringify({ ...baseState(), splitId: 'run-1', clips: { z: { surfers: [], kinds: [] } } })]));
     const reg = new FakeDir('Registro');
     const dd = new FakeDir(D);
     dd.entries.set('analisis', half);
@@ -212,6 +214,96 @@ describe('runSplit', () => {
     expect(r.analysis).toBe(`Registro/${D}/analisis`);
     expect(at(t.arch, ['Registro', D, 'analisis-2'])).toBeUndefined();
     expect(parseState(await text(t.arch, ['Registro', D, 'analisis', 'review.json']))).toEqual(r.state);
+  });
+
+  it('never takes a later review that kept the leftover upload for the review already archived', async () => {
+    const morning = setup();
+    morning.day.entries.set('del.MP4', file('del.MP4', 1, 5));
+    const tags = { 'a.MP4': { surfers: ['s1'], kinds: [] }, 'del.MP4': { surfers: ['s1'], kinds: ['delete' as const] } };
+    morning.run.state = await pinSplitArchive({ ...baseState(), clips: tags }, morning.arch.handle, async () => {});
+    const m = await runSplit(morning.run);
+    expect(m.analysis).toBe(`Registro/${D}/analisis`);
+    const archived = await text(morning.arch, ['Registro', D, 'analisis', 'review.json']);
+    // The afternoon starts from the leftover, so its first upload is still the morning group (g1).
+    const rest = leftover(m.state)!;
+    expect(rest.uploads[0].group).toBe('g1');
+    const afternoon = setup();
+    afternoon.day.entries.set('a.MP4', file('a.MP4', 99, 4, 5, 6));
+    afternoon.run.archive = morning.arch.handle;
+    const next = { ...rest, uploads: [...rest.uploads, { group: 'g2', talkDate: D, at: '', captures: [], clips: {} }] };
+    afternoon.run.state = await pinSplitArchive(next, morning.arch.handle, async () => {});
+    const r = await runSplit(afternoon.run);
+    expect(r.analysis).toBe(`Registro/${D}/analisis-2`);
+    expect(await text(morning.arch, ['Registro', D, 'analisis', 'review.json'])).toBe(archived);
+  });
+
+  it.each([
+    ['pinned', true],
+    ['never pinned (no split id)', false],
+  ])('never takes two reviews without a group for the same one (%s)', async (_n, pin) => {
+    const noGroup = (): FolderState => ({ ...baseState(), uploads: [] });
+    const first = setup();
+    first.run.state = pin ? await pinSplitArchive(noGroup(), first.arch.handle, async () => {}) : noGroup();
+    expect((await runSplit(first.run)).analysis).toBe(`Registro/${D}/analisis`);
+    const archived = await text(first.arch, ['Registro', D, 'analisis', 'review.json']);
+    const second = setup();
+    second.day.entries.set('a.MP4', file('a.MP4', 99, 4, 5, 6));
+    second.run.archive = first.arch.handle;
+    second.run.state = pin ? await pinSplitArchive(noGroup(), first.arch.handle, async () => {}) : noGroup();
+    expect((await runSplit(second.run)).analysis).toBe(`Registro/${D}/analisis-2`);
+    expect(await text(first.arch, ['Registro', D, 'analisis', 'review.json'])).toBe(archived);
+  });
+
+  it('writes the split id into the archived review.json', async () => {
+    const t = setup();
+    t.run.state = await pinSplitArchive(baseState(), t.arch.handle, async () => {});
+    await runSplit(t.run);
+    const archived = parseState(await text(t.arch, ['Registro', D, 'analisis', 'review.json']));
+    expect(archived.splitId).toBe(t.run.state.splitId);
+    expect(archived.splitId).toBeTruthy();
+  });
+
+  it('still moves a clip whose capture file is missing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const t = setup();
+    t.items[0].captures = ['gone.jpg', 'x_cap-1.jpg'];
+    const r = await runSplit(t.run);
+    expect(r.failed).toEqual([]);
+    expect(r.done).toEqual(['a.MP4']);
+    expect(at(t.arch, ['Alumnos', 'Ana', D, 'a.MP4'])).toBeDefined();
+    expect(at(t.arch, ['Alumnos', 'Ana', D, 'capturas', 'x_cap-1.jpg'])).toBeDefined();
+    expect(at(t.arch, ['Alumnos', 'Ana', D, 'capturas', 'gone.jpg'])).toBeUndefined();
+    expect(r.analysis).toBe(`Registro/${D}/analisis`);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it('still moves a clip when the captures folder is missing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const t = setup();
+    t.analysis.entries.delete('captures');
+    const r = await runSplit(t.run);
+    expect(r.failed).toEqual([]);
+    expect(r.done).toEqual(['a.MP4']);
+    expect(at(t.day, ['a.MP4'])).toBeUndefined();
+    expect(r.analysis).toBe(`Registro/${D}/analisis`);
+    expect(warn).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['with move()', { move: true }, 'moved with move()'],
+    ['without move()', {}, 'no FileSystemFileHandle.move()'],
+  ])('logs once per run how clips were moved (%s) and names each failed clip', async (_n, opts, said) => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const t = setup(opts);
+    t.day.entries.set('b.MP4', file('b.MP4', 1, 4));
+    t.items.push({ clip: 'b.MP4', day: D, targets: [['Alumnos', 'Ana', D]], captures: [] });
+    const r = await runSplit(t.run);
+    expect(r.failed).toEqual(['b.MP4']);
+    expect(info).toHaveBeenCalledTimes(1);
+    expect(info.mock.calls[0].join(' ')).toContain(said);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(error.mock.calls[0][0]).toContain('b.MP4');
   });
 
   it('records an archive failure without rejecting', async () => {
