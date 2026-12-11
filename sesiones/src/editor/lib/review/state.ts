@@ -3,6 +3,7 @@
  * reviews already in Drive. Kept in the folder (folder-store.ts) or, without one, in this browser (store.ts).
  * Pure: every change returns a new state.
  */
+import type { Footage } from '../footage';
 import type { ClipTags, ReviewEvent, ReviewLog } from './log';
 
 export type CaptureEvent = Extract<ReviewEvent, { type: 'capture' }>;
@@ -20,6 +21,8 @@ export interface Draft {
 export interface Upload {
   group: string;
   talkDate: string;
+  /** Surf sessions included in the uploaded review. Missing in older uploads. */
+  footage?: Footage[];
   /** When the upload finished (ISO). */
   at: string;
   /** Its captures as uploaded, each with its clip's surfers. The images stay in the store. */
@@ -130,7 +133,14 @@ export function afterUpload(state: FolderState, at: string): FolderState {
   const draft = state.draft;
   if (!draft) return state;
   const captures = draftCaptures(state).map((e) => ({ ...e, surfers: clipTags(state, e.clip).surfers }));
-  const upload: Upload = { group: draft.log.group, talkDate: draft.log.talkDate, at, captures, clips: { ...state.clips } };
+  const upload: Upload = {
+    group: draft.log.group,
+    talkDate: draft.log.talkDate,
+    at,
+    captures,
+    clips: { ...state.clips },
+    ...(draft.log.footage ? { footage: structuredClone(draft.log.footage) } : {}),
+  };
   return { ...state, draft: null, uploads: [...state.uploads, upload] };
 }
 

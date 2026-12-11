@@ -1,7 +1,8 @@
 import { IDBFactory as FakeIDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
+import type { Footage } from '../lib/footage';
 import { newLog } from '../lib/review/log';
-import { emptyState, setTags } from '../lib/review/state';
+import { emptyState, setTags, type Draft } from '../lib/review/state';
 import { openReviewStore } from '../lib/review/store';
 
 const fresh = () => new FakeIDBFactory() as unknown as IDBFactory;
@@ -44,6 +45,30 @@ describe('review store', () => {
     await again.clear();
     expect(await again.state()).toBeUndefined();
     expect(await again.capture('b.jpg')).toBeUndefined();
+  });
+
+  it.each(['with cards', 'without cards'])('reopens a saved draft %s', async (variant) => {
+    const idb = fresh();
+    const store = await openReviewStore(idb);
+    const footage: Footage[] = [
+      { date: log.talkDate, time: 'morning', surfers: ['juan'] },
+      { date: log.talkDate, time: 'afternoon', spot: 'North', surfers: [] },
+    ];
+    const file = `${log.group}_cap-1.jpg`;
+    const draft: Draft = {
+      log: {
+        ...log,
+        events: [{ type: 'capture', at: log.startedAt, clip: 'a.mp4', t: 1, id: '183012-1', file, surfers: ['juan'] }],
+        ...(variant === 'with cards' ? { footage } : {}),
+      },
+      sessions: { [`${log.group}.review.json`]: 'https://upload' },
+      uploaded: [file],
+    };
+    const state = { ...emptyState(), draft };
+    await store.saveState(state);
+
+    const reopened = await openReviewStore(idb);
+    expect(await reopened.state()).toStrictEqual(state);
   });
 
   it('reads an old draft as a state and drops it once a state is saved', async () => {

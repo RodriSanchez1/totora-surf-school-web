@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Footage } from '../lib/footage';
 import { newLog, type ReviewEvent } from '../lib/review/log';
 import {
   afterDiscard,
@@ -82,11 +83,26 @@ describe('captures', () => {
 });
 
 describe('afterUpload', () => {
+  it('moves the session cards into the upload as a detached snapshot', () => {
+    const state = working();
+    const footage: Footage[] = [
+      { date: log.talkDate, time: 'morning', surfers: ['juan'] },
+      { date: log.talkDate, time: 'afternoon', spot: 'North', surfers: ['rodo'] },
+    ];
+    state.draft!.log.footage = footage;
+    const up = afterUpload(state, '2026-10-27T22:00:00.000Z');
+
+    expect(up.draft).toBeNull();
+    expect(up.uploads.at(-1)?.footage).toEqual(footage);
+    footage[1].surfers.push('ciro');
+    expect(up.uploads.at(-1)?.footage?.[1].surfers).toEqual(['rodo']);
+  });
+
   it('moves the review to the uploads with its captures and a copy of the tags', () => {
     const up = afterUpload(working(), '2026-10-27T22:00:00.000Z');
     expect(up.draft).toBeNull();
     expect(up.clips).toEqual(working().clips);
-    expect(up.uploads).toEqual([
+    expect(up.uploads).toStrictEqual([
       {
         group: '2026-10-27_183012',
         talkDate: '2026-10-27',
