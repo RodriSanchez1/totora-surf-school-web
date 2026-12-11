@@ -7,8 +7,10 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### editor
 
 #### editor-7 · Split clips by student and archive the review
-- stage: executed
+- stage: pr-open
 - turn: day
+- pr: #24
+- question: Hand test on Windows: checklist in PR #24 (move() speed, file locks, interrupted run, Abrir una revisión).
 - issue: #7
 - base: feat/editor-7
 - spec: docs/superpowers/specs/2026-12-07-editor-split-by-student-design.md
@@ -116,3 +118,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-11 13:17 · editor-7 · Owner chose to finish interrupted splits in their original archive. Task 6 Step 4 implemented on local feat/editor-7, including recovery after a move before its record is saved. 383 tests, Astro check and build passed. Next: Task 6 Step 5 (6eedd72).
 - 2026-12-11 13:32 · editor-6 · owner merged PR #23 (8a4345b); done
 - 2026-12-11 13:43 · editor-7 · Task 6 Steps 5-8 (016e1c1) and Task 7 docs + shots (9e3b36b) done and task-reviewed; Step 6 hand test left for the owner on Windows; final review running
+- 2026-12-11 13:57 · editor-7 · final review: 3 Important fixed (shared archive folder, missing capture blocked a clip, swallowed errors), re-review clean; 392 tests, build:all pass; PR #24 opened (5463aeb)
