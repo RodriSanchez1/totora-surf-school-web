@@ -44,9 +44,12 @@ src/editor/                   THE EDITOR (portable, see rule 2)
   EditorView.astro            entry component
   i18n.ts                     editor strings (es)
   components/                 VideoReview (the screen), AudioUploader (recording panel), FootageCard, Avatar,
-                              ReviewKeys, ConfirmDialog, TourOverlay, ToolIcon
+                              ReviewKeys, ConfirmDialog, TourOverlay, ToolIcon, ArchivedReviews (list of archived reviews)
   lib/review/                 page.ts (controller), clips, draw, zoom, motion, reverse, playback, folder (.analysis/),
                               store (IndexedDB), log, state, outbox, tour, mp4 (clip header)...
+                              split-plan (where each tagged clip goes, pure), archive-fs (move/copy with a checked
+                              size, folder trees), split (runs a split), split-archive (resuming one in its
+                              original archive), archived (reads archived reviews back)
   lib/audio/                  Google login (google.ts), Drive upload (upload.ts), recorder, store, filenames
   lib/roster/                 students: pure functions (roster.ts), device and Drive stores, the shared Roster (sync.ts), the picker, avatars
   tests/                      unit tests of the editor
@@ -97,6 +100,20 @@ The editor uploads captures and review logs straight from the browser to a Drive
    Known limit: two devices that add the same new name between syncs make the same id (`ana-2`) and become one student when they sync. A device syncs at sign-in, on an add while signed in, and before an upload. Add from one device, or sync before adding.
 
    If two `students.json` ever end up in the folder (two devices creating it at once), the editor reads the oldest one and merges into it. Anything else that reads the roster (the later pipeline) must also take the oldest.
+
+### Split a review by student and archive it  ·  Sonnet
+
+After a review, the editor can move each tagged clip into an archive folder that Diego picks once (its handle is remembered in IndexedDB). Spec: `docs/superpowers/specs/2026-12-07-editor-split-by-student-design.md`.
+
+```
+<archive folder>/
+  Alumnos/<Name>/<YYYY-MM-DD>/  C0231.MP4  capturas/C0231_1.jpg
+  Registro/<YYYY-MM-DD>/
+    analisis/    the day's .analysis/ (review.json, captures/); analisis-2/ if one already exists
+    extras/  paisaje/            clips with no student
+```
+
+Untagged clips stay in the day folder. `Alumnos` and `Registro` are fixed names (`split-plan.ts`). `move()` of `FileSystemFileHandle` is not available everywhere, so `archive-fs.ts` tries it once per run and falls back to copy (checked size) then `removeEntry`. Directories cannot be moved, so `.analysis/` is copied file by file. Each moved clip is recorded in the review state (`split.to`, paths relative to the archive folder); "Abrir una revisión" uses those paths to find the clips again.
 
 ### Switch or add a theme  ·  Sonnet
 

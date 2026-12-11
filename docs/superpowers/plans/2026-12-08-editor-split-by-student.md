@@ -354,7 +354,7 @@ export function runSplit(run: SplitRun): Promise<SplitResult>;
 **Files:**
 - Modify: `sesiones/AGENTS.md` (repo map: `split-plan`, `archive-fs`, `split`, `archived`, `ArchivedReviews`; one paragraph under the review recipes on the archive layout and that `move()` falls back to copy)
 
-- [ ] **Step 1: Docs.** Add the files to the repo map and the archive layout (the tree from the spec's "The archive folder") in a short section.
-- [ ] **Step 2: Full checks.** In `sesiones/`: `npm run check && npm test && npm run build`; at the repo root: `npm run build:all` → all pass.
-- [ ] **Step 3: Screenshots.** `npm run dev` in the background, then `npm run shots -- http://localhost:4321 /tmp/editor-7-shots /sesiones/design/ /sesiones/design/themes/desplayado/ /sesiones/editor/`; look at the split button in the demo VideoReview, the split confirm demo and the ArchivedReviews demo at 390 px and 1280 px, in both themes. The end message is the existing toast with new text; no separate shot. Fix what looks broken (overflowing bar on 390 px first). Stop the server.
-- [ ] **Step 4: Commit.** `git add -A && git commit -m "Document the archive and the split"`
+- [x] **Step 1: Docs.** Add the files to the repo map and the archive layout (the tree from the spec's "The archive folder") in a short section.
+- [x] **Step 2: Full checks.** In `sesiones/`: `npm run check && npm test && npm run build`; at the repo root: `npm run build:all` → all pass.
+- [x] **Step 3: Screenshots.** `npm run dev` in the background, then `npm run shots -- http://localhost:4321 /tmp/editor-7-shots /sesiones/design/ /sesiones/design/themes/desplayado/ /sesiones/editor/`; look at the split button in the demo VideoReview, the split confirm demo and the ArchivedReviews demo at 390 px and 1280 px, in both themes. The end message is the existing toast with new text; no separate shot. Fix what looks broken (overflowing bar on 390 px first). Stop the server.
+- [x] **Step 4: Commit.** `git add -A && git commit -m "Document the archive and the split"`
