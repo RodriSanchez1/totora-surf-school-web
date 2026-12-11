@@ -27,6 +27,11 @@ export function matches(tags: ClipTags, filter: Filter): boolean {
   return tags.surfers.includes(filter);
 }
 
+/** Every student tagged on any clip, in order of first appearance: what the panel offers as filters. */
+export function filterStudents(state: FolderState): string[] {
+  return [...new Set(Object.values(state.clips).flatMap((t) => t.surfers))];
+}
+
 /** Names in the order of the list, then the ones missing from it by name. */
 function inOrder(names: Iterable<string>, order: string[]): string[] {
   const set = new Set(names);

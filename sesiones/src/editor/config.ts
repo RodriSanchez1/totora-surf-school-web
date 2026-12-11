@@ -2,9 +2,9 @@
  * What the editor needs from the app that hosts it. The app keeps these values in one data file and passes them in.
  */
 import { z } from 'astro/zod';
+import { ACCENTS } from './lib/accents';
 
-/** Accent colors a student can have (tokens --c-<color> in the host's tokens.css). */
-export const ACCENTS = ['red', 'sky', 'yellow', 'green', 'pink'] as const;
+export { ACCENTS };
 
 export const editorConfigSchema = z.object({
   /** IANA time zone of the sessions, e.g. America/Lima. Review file names and clip times use it. */

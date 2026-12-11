@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newLog, type ReviewEvent } from '../lib/review/log';
-import { finalLog, hasTags, matches, outbox, pendingCount } from '../lib/review/outbox';
+import { filterStudents, finalLog, hasTags, matches, outbox, pendingCount } from '../lib/review/outbox';
 import { afterUpload, emptyState, setTags, type FolderState } from '../lib/review/state';
 
 const log = newLog('2026-10-27', '2026-10-27_183012', new Date('2026-10-27T21:30:12Z'));
@@ -112,5 +112,19 @@ describe('finalLog', () => {
 
   it('throws without a review in progress', () => {
     expect(() => finalLog(emptyState())).toThrow();
+  });
+});
+
+describe('filterStudents', () => {
+  it('lists every tagged student once, in order of first appearance', () => {
+    const tagged: FolderState = {
+      ...emptyState(),
+      clips: {
+        'a.mp4': { surfers: ['leo'], kinds: [] },
+        'b.mp4': { surfers: ['ana', 'leo'], kinds: [] },
+        'c.mp4': { surfers: [], kinds: [] },
+      },
+    };
+    expect(filterStudents(tagged)).toEqual(['leo', 'ana']);
   });
 });

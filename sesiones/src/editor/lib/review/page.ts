@@ -33,7 +33,7 @@ import {
   type ReviewEvent,
 } from './log';
 import { fileReader, readClipInfo } from './mp4';
-import { finalLog, outbox, pendingCount, type Filter } from './outbox';
+import { filterStudents, finalLog, outbox, pendingCount, type Filter } from './outbox';
 import {
   afterDiscard,
   afterUpload,
@@ -52,6 +52,8 @@ import { openReviewStore, type ReviewStore, type StateStore } from './store';
 import { thumbKey, thumbTime } from './thumbs';
 import { initListWidth } from './list-width-page';
 import { initTour, type Tour } from './tour-page';
+import { initPicker, pickerOf } from '../roster/picker';
+import { rosterFor } from '../roster/sync';
 
 /** Texts built by the script; the rest already comes in the HTML. */
 export interface Texts {
@@ -176,7 +178,15 @@ export function init(root: HTMLElement): void {
   const message = $('[data-message]');
   const messageBox = $('[data-message-box]');
   const retryButton = $('[data-action="retry"]');
+  const { roster, config } = rosterFor()!;
   const tagPop = $('[data-tag-pop]');
+  /** Who surfs in the open clip: the roster's picker. The footage cards' picks come first in its list. */
+  const tagPicker = initPicker($('[data-tag-pop] [data-student-picker]'), {
+    roster,
+    config,
+    priority: () => [...document.querySelectorAll('[data-footage-card] [data-student-picker]')].flatMap((el) => pickerOf(el)?.value() ?? []),
+    onChange: () => tagClip(),
+  });
   const tagPill = $('[data-action="toggle-tags"]');
   const outboxPanel = $('[data-outbox-panel]');
   const outboxToggle = root.querySelector<HTMLElement>('[data-outbox-toggle]');
@@ -219,6 +229,10 @@ export function init(root: HTMLElement): void {
   let lastRate = 1;
   /** What the pending panel shows: everything, one surfer, landscape or extras. */
   let filter: Filter = 'all';
+  /** The student filters now on the page (ids and names), so they are rebuilt only when that changes. */
+  let filtersKey = '';
+  /** The generated avatar of a student without a file; loaded on demand, since it pulls in a library. */
+  let avatarOf: ((name: string) => string) | null = null;
   /** The folder the clips came from and, by file name, the subfolder of each: deleting a clip needs both. */
   let folderHandle: FileSystemDirectoryHandle | null = null;
   let dirs = new Map<string, FileSystemDirectoryHandle>();
@@ -324,6 +338,7 @@ export function init(root: HTMLElement): void {
 
   /** The pending panel: filters, captures, tagged clips, clips to delete, uploaded captures and the label of its button. */
   function paintShots() {
+    paintFilters();
     const box = outbox(state, clips.map((c) => c.file.name), filter);
     const shown = new Set([...box.captures, ...box.uploaded].map((e) => e.file));
     for (const f of root.querySelectorAll<HTMLElement>('[data-shots] .shot, [data-uploaded-shots] .shot')) {
@@ -352,6 +367,42 @@ export function init(root: HTMLElement): void {
     const label = n === 0 ? texts.upload : n === 1 ? texts.uploadAndDeleteOne : format(texts.uploadAndDelete, { n });
     const upload = root.querySelector('[data-upload-label]');
     if (upload && !uploading) upload.textContent = label;
+  }
+
+  /** One filter button per student tagged on a clip. Rebuilt only when the ids or a name change, to keep the focus. */
+  function paintFilters() {
+    const ids = filterStudents(state);
+    // A student no clip has anymore cannot stay as the filter.
+    if (filter !== 'all' && filter !== 'landscape' && filter !== 'extras' && !ids.includes(filter)) filter = 'all';
+    const box = root.querySelector('[data-student-filters]');
+    if (!box) return;
+    const key = ids.map((id) => `${id}:${roster.get(id)?.name ?? id}`).join('|') + (avatarOf ? '+' : '');
+    if (key === filtersKey) return;
+    filtersKey = key;
+    box.replaceChildren(
+      ...ids.map((id) => {
+        const s = roster.get(id);
+        const name = s?.name ?? id;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'filter';
+        b.dataset.action = 'filter';
+        b.dataset.filter = id;
+        b.title = name;
+        b.setAttribute('aria-label', name);
+        b.setAttribute('aria-pressed', 'false');
+        if (s) b.style.setProperty('--accent', `var(--c-${s.color})`);
+        const img = document.createElement('img');
+        img.className = 'avatar';
+        img.alt = '';
+        img.width = 32;
+        img.height = 32;
+        if (config.avatarFiles.includes(id)) img.src = `${config.base.replace(/\/$/, '')}/avatars/${id}.svg`;
+        else if (avatarOf) img.src = avatarOf(name);
+        b.append(img);
+        return b;
+      }),
+    );
   }
 
   function captureEvents() {
@@ -421,6 +472,7 @@ export function init(root: HTMLElement): void {
   function lock(on: boolean) {
     root.dataset.uploading = String(on);
     for (const b of locked()) b.disabled = on;
+    tagPicker.setDisabled(on);
   }
 
   /** Queues a write of the state. If the store fails, everything stays in memory. */
@@ -781,22 +833,15 @@ export function init(root: HTMLElement): void {
 
   // --- Captures ---
 
-  function chips() {
-    return [...root.querySelectorAll<HTMLInputElement>('[data-surfer]')];
-  }
-
   function kindChips() {
     return [...root.querySelectorAll<HTMLInputElement>('input[data-kind]')];
   }
 
-  /** Name and colour of each tagged surfer, from the roster chips on the page. */
+  /** Name and colour of each tagged surfer, from the roster. */
   function surfersOf(ids: string[]) {
     return ids.map((id) => {
-      const label = chips().find((c) => c.value === id)?.closest('label');
-      return {
-        name: label?.querySelector('.pick-name')?.textContent?.trim() || id,
-        accent: label?.style.getPropertyValue('--accent') ?? '',
-      };
+      const s = roster.get(id);
+      return { name: s?.name ?? id, accent: s ? `var(--c-${s.color})` : '' };
     });
   }
 
@@ -812,7 +857,7 @@ export function init(root: HTMLElement): void {
 
   /** The pill says who surfs in this clip and what it is. */
   function paintPill() {
-    const ids = chips().filter((c) => c.checked).map((c) => c.value);
+    const ids = tagPicker.value();
     const kinds = kindChips().filter((c) => c.checked).map((c) => c.value as ClipKind);
     // The delete mark is set from the clip list, not the selector; the pill still shows it, so Supr never acts unseen.
     if (current && clipTags(state, current.file.name).kinds.includes('delete')) kinds.push('delete');
@@ -826,7 +871,7 @@ export function init(root: HTMLElement): void {
   /** Shows the current clip's saved tags in the selector and the pill (none when there is no draft). */
   function syncTags() {
     const tags = clipTags(state, current?.file.name ?? '');
-    for (const c of chips()) c.checked = tags.surfers.includes(c.value);
+    tagPicker.set(tags.surfers);
     for (const c of kindChips()) c.checked = tags.kinds.includes(c.value as ClipKind);
     paintPill();
   }
@@ -836,7 +881,7 @@ export function init(root: HTMLElement): void {
     paintPill();
     if (!current || uploading) return;
     ensureOpened();
-    const surfers = chips().filter((c) => c.checked).map((c) => c.value);
+    const surfers = tagPicker.value();
     const kinds = kindChips().filter((c) => c.checked).map((c) => c.value as ClipKind);
     const name = current.file.name;
     // Tags belong to the folder, not to a review: they live outside the draft and count as pending until uploaded.
@@ -1086,6 +1131,7 @@ export function init(root: HTMLElement): void {
     const total = files.length + 1;
     try {
       await writes;
+      await roster.sync();
       // Each review gets its own folder, named like its files. A retry finds the one it already made.
       const folder = await folderIn(deps, folderId, d.log.group);
       for (const [i, file] of files.entries()) {
@@ -1189,6 +1235,7 @@ export function init(root: HTMLElement): void {
     try {
       await account!.token();
       await verifyAccess(deps!, folderId!);
+      void roster.sync();
       root.dataset.signedIn = 'true';
       // The recording panel shares the account: it signs in without another tap.
       dispatchEvent(new Event(SIGNED_IN));
@@ -1583,8 +1630,11 @@ export function init(root: HTMLElement): void {
     'toggle-tags': () => {
       const open = root.dataset.tags !== 'open';
       setTags(open);
-      if (open) focusFirstIn(tagPop);
-      else tagPill.focus();
+      if (open) {
+        // On a touch screen the search box would raise the keyboard over the video.
+        if (matchMedia('(pointer: coarse)').matches) focusFirstIn(tagPop.querySelector<HTMLElement>('[data-picker-list]') ?? tagPop);
+        else tagPicker.focus();
+      } else tagPill.focus();
     },
     'toggle-outbox': () => {
       const open = root.dataset.outbox !== 'open';
@@ -1622,7 +1672,24 @@ export function init(root: HTMLElement): void {
     if (e.detail > 0) b.blur();
   });
 
-  for (const c of [...chips(), ...kindChips()]) c.addEventListener('change', tagClip);
+  for (const c of kindChips()) c.addEventListener('change', tagClip);
+
+  // A rename or a load from Drive shows everywhere the names and colours are used.
+  const rosterPending = root.querySelector<HTMLElement>('[data-roster-pending]');
+  const paintRoster = () => {
+    paintPill();
+    for (const c of clips) paintClipTags(c);
+    paintShots();
+    if (rosterPending) rosterPending.hidden = !roster.isPending();
+  };
+  roster.onChange(paintRoster);
+  paintRoster();
+  void import('../roster/avatar')
+    .then((m) => {
+      avatarOf = m.avatarUrl;
+      paintShots();
+    })
+    .catch((e) => console.warn('Review: could not load the avatars', e));
 
   // A disabled select takes no taps, so the label says why it is locked.
   field.addEventListener('click', () => {
@@ -1735,8 +1802,8 @@ export function init(root: HTMLElement): void {
       listToggle.focus();
       return;
     }
-    // T opened the selector and moved the focus onto its first checkbox: T there closes it again.
-    if (e.key.toLowerCase() === 't' && !e.altKey && !e.metaKey && !e.ctrlKey && target.closest('[data-tag-pop]')) {
+    // T closes the selector from its chips; in the student search box T is a letter (Esc closes there).
+    if (e.key.toLowerCase() === 't' && !e.altKey && !e.metaKey && !e.ctrlKey && target.closest('[data-tag-pop]') && !target.matches('input[type="search"], input[type="text"]')) {
       e.preventDefault();
       setTags(false);
       tagPill.focus();
