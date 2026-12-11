@@ -6,19 +6,8 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 
 ### editor
 
-#### editor-6 · Sessions and students in the editor
-- stage: pr-open
-- turn: day
-- pr: #23
-- issue: #6
-- base: feat/editor-6
-- spec: docs/superpowers/specs/2026-12-07-editor-students-design.md
-- plan: docs/superpowers/plans/2026-12-08-editor-students.md
-- branch: feat/editor-6
-- worktree: .claude/worktrees/editor-6
-
 #### editor-7 · Split clips by student and archive the review
-- stage: planned
+- stage: executed
 - turn: day
 - issue: #7
 - base: feat/editor-7
@@ -125,3 +114,5 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-11 00:04 · editor-7 · night: Completed and checked Task 6 Step 3. The split releases playback and thumbnail files, rechecks pending uploads after confirmation, and can finish archiving after all clips have moved. All 12 focused checks, 374 suite tests, the type check, and the build passed. Chromium was blocked by the sandbox. The stage remains planned. Step 4 should account for clips already moved if the archive folder changes mid-split.
 - 2026-12-11 00:31 · editor-7 · night: Task 6 Step 4 remains unchecked at 21a5746. A focused test reproduced a missing clip when an interrupted split resumed in a different archive. The worktree is clean.
 - 2026-12-11 13:17 · editor-7 · Owner chose to finish interrupted splits in their original archive. Task 6 Step 4 implemented on local feat/editor-7, including recovery after a move before its record is saved. 383 tests, Astro check and build passed. Next: Task 6 Step 5 (6eedd72).
+- 2026-12-11 13:32 · editor-6 · owner merged PR #23 (8a4345b); done
+- 2026-12-11 13:43 · editor-7 · Task 6 Steps 5-8 (016e1c1) and Task 7 docs + shots (9e3b36b) done and task-reviewed; Step 6 hand test left for the owner on Windows; final review running
