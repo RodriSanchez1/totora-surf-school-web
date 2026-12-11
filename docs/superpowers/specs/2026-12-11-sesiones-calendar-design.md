@@ -4,6 +4,8 @@ Status: approved by the owner on 2026-12-11 ("go for it", away). Every design ca
 made without a design round with the owner; the PR shows screenshots so the owner can correct them.
 Issue: #9.
 
+> **Codex runs:** when this unit runs on Codex, write, critique and implement it yourself. Do not dispatch Claude subagents (Sonnet, Opus, Haiku): the sandbox cannot reach them, and the model names per task only apply to Claude runs. Where the procedure asks for an Opus critique or review, an independent Codex reviewer in the same run replaces it; say so in the report. The owner approved this on 2026-12-11. Copy this note to the top of the plan.
+
 ## Intent
 
 The owner wants Diego (a coach) to try the school's tools with the students. The students' side is the
