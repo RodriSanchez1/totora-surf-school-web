@@ -160,10 +160,14 @@ only slower.
 
 Before `.analysis/` leaves, the state records, per clip, where it went: `split: { at, to: string[] }`,
 each `to` a path relative to the archive folder (`Alumnos/Ana Pérez/2026-12-07/C0231.MP4`,
-`Registro/2026-12-07/extras/C0240.MP4`). A rerun after an interruption skips what is done. Once
-`.analysis/` is archived, the day folder holds only untagged clips; the page closes that review and says
-where it went. If the run is interrupted before `.analysis/` moves, the review is still in the day folder
-and the action can run again. Once a clip has moved, the review finishes in the same archive folder,
+`Registro/2026-12-07/extras/C0240.MP4`), so the archived `review.json` says where every clip ended up. A
+rerun after an interruption skips what is done. Once `.analysis/` is archived, the day folder holds only
+untagged clips; the page closes that review and says where it went. Reopening the day folder starts an
+empty review of what is left (as for any folder without `.analysis/`). If the run is interrupted before
+`.analysis/` moves, the review is still in the day folder and the action can run again. Each split run
+gets its own id (`splitId`, a UUID saved with the archive pin and written into the archived `review.json`);
+a rerun reuses an `analisis*` folder only when its `review.json` has the same id, so a split never
+overwrites another review's. Once a clip has moved, the review finishes in the same archive folder,
 even if the editor is closed and the default archive is changed. New splits use the new default.
 
 ### Opening an archived review
@@ -183,25 +187,6 @@ even if the editor is closed and the default archive is changed. New splits use 
   call: re-splitting from the archive is a later step if Diego needs it). The tag panel says so for split
   clips.
 - The archive folder itself is never scanned by `videosIn`; clips are reached only through `split.to`.
-
-### When it is offered
-
-- With Drive configured: after the review has been uploaded (the uploaded log describes the clips while
-  they were still there). With unuploaded changes, the button says the review must be uploaded first.
-- Without Drive: any time there are tagged clips.
-- A confirm dialog (existing `ConfirmDialog`) says how many clips go to how many students, how many to
-  the record, and that they and the review leave this folder.
-- Progress shows "n / total", like the upload. A failed file does not stop the rest; the end message lists
-  the failures, which stay in the day folder.
-
-### The review after the split
-
-Before `.analysis/` leaves, the state records, per clip, where it went (`split: { at, to: string[] }`), so
-the archived `review.json` says where every clip ended up and a rerun after an interruption skips what is
-done. Once `.analysis/` is archived, the day folder holds only untagged clips; the page closes that review
-and says where it went. Reopening the day folder starts an empty review of what is left (as for any folder
-without `.analysis/`). If the run is interrupted before `.analysis/` moves, the review is still there and
-the action can run again.
 
 ### Tests
 
