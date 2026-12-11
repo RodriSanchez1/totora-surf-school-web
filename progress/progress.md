@@ -66,12 +66,16 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### landing
 
 #### landing-checks · Type and translation checks for the landing in CI
-- stage: spec-approved
+- stage: planned
 - turn: day
 - handoff: progress/tasks/env-guardrails.md
-- question: Next: write the plan from issue #22 (node --test, no new deps).
+- question: Owner: review the plan, then execute here or hand to the night runner.
 - issue: #22
 - spec: issue #22 (design in the body)
+- base: feat/landing-checks
+- branch: feat/landing-checks
+- plan: docs/superpowers/plans/2026-12-11-landing-checks.md
+- worktree: .claude/worktrees/landing-checks
 
 #### landing-12 · Restyle the landing with the Marejada theme
 - stage: brainstorm
@@ -141,3 +145,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-11 19:02 · editor-simple · day: Opus critique done by hand (Codex runs cannot reach Opus): restore step split, browser-less sandbox never blocks, stubbed-Google test best effort (1474913); unblocked, stage planned, turn: night
 - 2026-12-11 19:32 · editor-simple · night: Task 1’s public log reader checkbox remains open. All 392 baseline tests passed, but Sonnet timed out and the approval request for escalated network access was rejected. No tracked files changed.
 - 2026-12-11 19:48 · editor-simple, sesiones-9 · owner approved: Codex runs implement (and plan, critique) themselves, no Claude subagents; note at the top of the editor plan (5eb88f3) and the calendar spec (2b501b4); editor-simple back to planned, turn: night
+- 2026-12-11 19:52 · landing-checks · plan written: 2 tasks (translation test with node --test; fix the 32 TS errors + check script), both in CI; prototype finds 307 fixed ids, none missing (6b0c2b6)
