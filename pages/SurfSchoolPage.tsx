@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FormattedMessage } from 'react-intl';
+import { FormattedMessage, useIntl } from 'react-intl';
 import { Waves, Users, Award, Calendar, Camera, Shield, Video, Drone, LineChart, ChevronDown, Sparkles, Check } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { WaveDivider } from '../components/ui/WaveDivider';
@@ -12,6 +12,7 @@ import { BookingModal } from '../components/ui/BookingModal';
 import { WHATSAPP_URL } from '../constants';
 
 export const SurfSchoolPage: React.FC = () => {
+  const intl = useIntl();
   const [expandedPackages, setExpandedPackages] = useState<number | null>(null);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [selectedLevel, setSelectedLevel] = useState<typeof levels[0] | null>(null);
@@ -382,30 +383,30 @@ export const SurfSchoolPage: React.FC = () => {
 
           <div className="grid md:grid-cols-2 gap-8">
             <EquipmentCard
-              title={<FormattedMessage id="surfSchoolPage.equipment.boards.title" />}
-              description={<FormattedMessage id="surfSchoolPage.equipment.boards.desc" />}
+              title={intl.formatMessage({ id: 'surfSchoolPage.equipment.boards.title' })}
+              description={intl.formatMessage({ id: 'surfSchoolPage.equipment.boards.desc' })}
               features={[
-                <FormattedMessage id="surfSchoolPage.equipment.boards.feature1" />,
-                <FormattedMessage id="surfSchoolPage.equipment.boards.feature2" />,
-                <FormattedMessage id="surfSchoolPage.equipment.boards.feature3" />,
-                <FormattedMessage id="surfSchoolPage.equipment.boards.feature4" />
+                intl.formatMessage({ id: 'surfSchoolPage.equipment.boards.feature1' }),
+                intl.formatMessage({ id: 'surfSchoolPage.equipment.boards.feature2' }),
+                intl.formatMessage({ id: 'surfSchoolPage.equipment.boards.feature3' }),
+                intl.formatMessage({ id: 'surfSchoolPage.equipment.boards.feature4' })
               ]}
               icon={Waves}
               imageUrl="/images/school/boards.webp"
-              imageAlt={<FormattedMessage id="surfSchoolPage.equipment.boards.alt" />}
+              imageAlt={intl.formatMessage({ id: 'surfSchoolPage.equipment.boards.alt' })}
             />
             <EquipmentCard
-              title={<FormattedMessage id="surfSchoolPage.equipment.wetsuits.title" />}
-              description={<FormattedMessage id="surfSchoolPage.equipment.wetsuits.desc" />}
+              title={intl.formatMessage({ id: 'surfSchoolPage.equipment.wetsuits.title' })}
+              description={intl.formatMessage({ id: 'surfSchoolPage.equipment.wetsuits.desc' })}
               features={[
-                <FormattedMessage id="surfSchoolPage.equipment.wetsuits.feature1" />,
-                <FormattedMessage id="surfSchoolPage.equipment.wetsuits.feature2" />,
-                <FormattedMessage id="surfSchoolPage.equipment.wetsuits.feature3" />,
-                <FormattedMessage id="surfSchoolPage.equipment.wetsuits.feature4" />
+                intl.formatMessage({ id: 'surfSchoolPage.equipment.wetsuits.feature1' }),
+                intl.formatMessage({ id: 'surfSchoolPage.equipment.wetsuits.feature2' }),
+                intl.formatMessage({ id: 'surfSchoolPage.equipment.wetsuits.feature3' }),
+                intl.formatMessage({ id: 'surfSchoolPage.equipment.wetsuits.feature4' })
               ]}
               icon={Shield}
               imageUrl="/images/chicamaboys.webp"
-              imageAlt={<FormattedMessage id="surfSchoolPage.equipment.wetsuits.alt" />}
+              imageAlt={intl.formatMessage({ id: 'surfSchoolPage.equipment.wetsuits.alt' })}
             />
           </div>
         </div>
@@ -436,18 +437,18 @@ export const SurfSchoolPage: React.FC = () => {
 
           <div className="grid md:grid-cols-3 gap-8">
             <VideoServiceCard
-              title={<FormattedMessage id="surfSchoolPage.videoServices.camera.title" />}
-              description={<FormattedMessage id="surfSchoolPage.videoServices.camera.desc" />}
+              title={intl.formatMessage({ id: 'surfSchoolPage.videoServices.camera.title' })}
+              description={intl.formatMessage({ id: 'surfSchoolPage.videoServices.camera.desc' })}
               icon={Camera}
             />
             <VideoServiceCard
-              title={<FormattedMessage id="surfSchoolPage.videoServices.drone.title" />}
-              description={<FormattedMessage id="surfSchoolPage.videoServices.drone.desc" />}
+              title={intl.formatMessage({ id: 'surfSchoolPage.videoServices.drone.title' })}
+              description={intl.formatMessage({ id: 'surfSchoolPage.videoServices.drone.desc' })}
               icon={Drone}
             />
             <VideoServiceCard
-              title={<FormattedMessage id="surfSchoolPage.videoServices.analysis.title" />}
-              description={<FormattedMessage id="surfSchoolPage.videoServices.analysis.desc" />}
+              title={intl.formatMessage({ id: 'surfSchoolPage.videoServices.analysis.title' })}
+              description={intl.formatMessage({ id: 'surfSchoolPage.videoServices.analysis.desc' })}
               icon={LineChart}
             />
           </div>
@@ -468,28 +469,28 @@ export const SurfSchoolPage: React.FC = () => {
 
           <ImageCarousel>
             <SurfTripCard
-              name={<FormattedMessage id="surfSchoolPage.surfTrips.chicama.name" />}
-              description={<FormattedMessage id="surfSchoolPage.surfTrips.chicama.desc" />}
+              name={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.chicama.name' })}
+              description={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.chicama.desc' })}
               imageUrl="https://images.unsplash.com/photo-1502680390469-be75c86b636f?q=80&w=2070&auto=format&fit=crop"
-              imageAlt={<FormattedMessage id="surfSchoolPage.surfTrips.chicama.alt" />}
+              imageAlt={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.chicama.alt' })}
             />
             <SurfTripCard
-              name={<FormattedMessage id="surfSchoolPage.surfTrips.pacasmayo.name" />}
-              description={<FormattedMessage id="surfSchoolPage.surfTrips.pacasmayo.desc" />}
+              name={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.pacasmayo.name' })}
+              description={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.pacasmayo.desc' })}
               imageUrl="https://images.unsplash.com/photo-1502933691298-84fc14542831?q=80&w=2070&auto=format&fit=crop"
-              imageAlt={<FormattedMessage id="surfSchoolPage.surfTrips.pacasmayo.alt" />}
+              imageAlt={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.pacasmayo.alt' })}
             />
             <SurfTripCard
-              name={<FormattedMessage id="surfSchoolPage.surfTrips.puemape.name" />}
-              description={<FormattedMessage id="surfSchoolPage.surfTrips.puemape.desc" />}
+              name={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.puemape.name' })}
+              description={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.puemape.desc' })}
               imageUrl="https://images.unsplash.com/photo-1459976893341-c0e8f3c8e5c4?q=80&w=2070&auto=format&fit=crop"
-              imageAlt={<FormattedMessage id="surfSchoolPage.surfTrips.puemape.alt" />}
+              imageAlt={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.puemape.alt' })}
             />
             <SurfTripCard
-              name={<FormattedMessage id="surfSchoolPage.surfTrips.lobitos.name" />}
-              description={<FormattedMessage id="surfSchoolPage.surfTrips.lobitos.desc" />}
+              name={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.lobitos.name' })}
+              description={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.lobitos.desc' })}
               imageUrl="https://images.unsplash.com/photo-1537519646099-335112f03225?q=80&w=2070&auto=format&fit=crop"
-              imageAlt={<FormattedMessage id="surfSchoolPage.surfTrips.lobitos.alt" />}
+              imageAlt={intl.formatMessage({ id: 'surfSchoolPage.surfTrips.lobitos.alt' })}
             />
           </ImageCarousel>
         </div>
