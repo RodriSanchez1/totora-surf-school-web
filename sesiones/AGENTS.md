@@ -18,7 +18,7 @@ The sessions site of the surf school, at https://totorasurfschool.pe/sesiones/ (
 5. **New designs are drawn locally.** A new UI design starts from the tokens and the existing components and is drawn as a proposal page: `src/pages/design/proposals/<topic>.astro`, seen at `/sesiones/design/proposals/<topic>/` in `npm run dev`. Show the options side by side, then only the chosen one. The feature's last task deletes the page; the spec records the decision.
 6. **Nothing visible from outside without confirmation.** Do not push, open or merge PRs, or change GitHub settings unless the human confirms it in that conversation.
 7. **Git.** Work on `feat/...` or `fix/...` branches. Commits in English, imperative mood, short.
-8. **Verify before saying "done".** Run `npm run check && npm test && npm run build` in `sesiones/`. For deploy changes, also `npm run build:all` at the repo root. If you touched anything visual, take screenshots (`npm run shots`) and look at them.
+8. **Verify before saying "done".** Run `npm run check && npm test && npm run build` in `sesiones/`. For deploy changes, also `npm run build:all` at the repo root. If you touched anything visual, take screenshots (`npm run shots`) and look at them. Those screenshots go in the PR: see "UI changes show in their PR" in the root `CLAUDE.md`.
 9. **Everything in English.** Code, identifiers, comments, file names, docs and commits are in English. Only user-facing strings are in Spanish, English or Portuguese.
 
 ## Repo map
