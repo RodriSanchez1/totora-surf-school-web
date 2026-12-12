@@ -40,6 +40,8 @@ const es = {
   'review.title': 'Análisis de video',
   'review.description': 'Editor de análisis de video para las sesiones de la escuela.',
   'review.session': 'Sesión',
+  'review.sessionComplete': 'Completar',
+  'review.sessionSurfers': 'Surfistas: ',
   'review.pickFolder': 'Elegir carpeta de videos',
   'review.pickFiles': 'Elegir videos',
   'review.reopen': 'Abrir de nuevo «{name}»',

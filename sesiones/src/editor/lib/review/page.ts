@@ -79,6 +79,8 @@ export interface Texts {
   deleteCapture: string;
   finishCount: string;
   sessionLocked: string;
+  sessionComplete: string;
+  sessionTime: Record<Footage['time'], string>;
   restored: string;
   restoredFolder: string;
   folderReadOnly: string;
@@ -235,7 +237,15 @@ export function init(root: HTMLElement): void {
   const firstDay = $<HTMLInputElement>('[data-footage-date]');
   lockWhy.id = 'lock-why';
   firstDay.setAttribute('aria-describedby', lockWhy.id);
-  const session = initSessionForm($<HTMLFieldSetElement>('[data-footage]'), {
+  const sessionElement = $<HTMLFieldSetElement>('[data-footage]');
+  const sessionSetup = $('[data-session-setup]');
+  const sessionPop = $('[data-session-pop]');
+  const sessionChip = $<HTMLButtonElement>('[data-session-chip]');
+  const sessionDay = $('[data-session-day]');
+  const sessionSpot = $('[data-session-spot]');
+  const sessionSurfers = $('[data-session-surfers]');
+  const sessionCount = $('[data-session-count]');
+  const session = initSessionForm(sessionElement, {
     roster,
     config,
     timeZone,
@@ -530,7 +540,24 @@ export function init(root: HTMLElement): void {
     field.toggleAttribute('data-locked', !!draft);
     lockIcon.hidden = !draft;
     lockWhy.textContent = why;
-    root.toggleAttribute('data-session-incomplete', !!draft && !draft.log.footage?.length);
+    const destination = reviewAttached ? sessionPop : sessionSetup;
+    if (sessionElement.parentElement !== destination) destination.append(sessionElement);
+    sessionSetup.hidden = reviewAttached;
+    sessionChip.hidden = !reviewAttached;
+    if (!reviewAttached) {
+      setSessionOpen(false);
+      return;
+    }
+
+    const incomplete = !!draft && !draft.log.footage?.length;
+    const cards = session.read();
+    const first = cards[0];
+    sessionDay.textContent = `${dayMonth(first.date)} · ${incomplete ? texts.sessionComplete : texts.sessionTime[first.time]}`;
+    sessionSpot.hidden = incomplete || !first.spot;
+    sessionSpot.textContent = sessionSpot.hidden ? '' : `· ${first.spot}`;
+    sessionSpot.title = first.spot ?? '';
+    sessionSurfers.hidden = incomplete;
+    sessionCount.textContent = String(new Set(cards.flatMap((card) => card.surfers)).size);
   }
 
   /** What a split would move now: each clip on the day the list shows for it, to its students or the record. */
@@ -601,6 +628,10 @@ export function init(root: HTMLElement): void {
   function lock(on: boolean) {
     root.dataset.uploading = String(uploading || splitting);
     for (const b of locked()) b.disabled = on;
+    if (on) {
+      setSessionOpen(false);
+      setTags(false);
+    }
     paintSession();
     tagPicker.setDisabled(on);
     list.inert = on;
@@ -2069,6 +2100,11 @@ export function init(root: HTMLElement): void {
     for (const toggle of recordToggles) toggle.setAttribute('aria-expanded', String(open));
   }
 
+  function setSessionOpen(open: boolean) {
+    sessionPop.hidden = !open;
+    sessionChip.setAttribute('aria-expanded', String(open));
+  }
+
   /** The toggle says whether the clip list is showing (the CSS decides that, so it is read back). */
   function paintList() {
     listToggle.setAttribute('aria-expanded', String(getComputedStyle(clipsPanel).display !== 'none'));
@@ -2076,6 +2112,7 @@ export function init(root: HTMLElement): void {
 
   /** The clip tags selector, next to its pill. */
   function setTags(open: boolean) {
+    if (open) tagPicker.refresh();
     root.dataset.tags = open ? 'open' : 'closed';
     tagPill.setAttribute('aria-expanded', String(open));
   }
@@ -2102,6 +2139,13 @@ export function init(root: HTMLElement): void {
       root.dataset.list = getComputedStyle(clipsPanel).display === 'none' ? 'open' : 'closed';
     },
     keys: () => keysDialog?.showModal(),
+    'toggle-session': () => {
+      if (busy() || !reviewAttached) return;
+      const open = sessionPop.hasAttribute('hidden');
+      setSessionOpen(open);
+      if (open) sessionPop.focus();
+      else sessionChip.focus();
+    },
     'toggle-record': (button) => {
       const open = root.dataset.record !== 'open';
       setRecord(open);
@@ -2154,6 +2198,7 @@ export function init(root: HTMLElement): void {
     },
     zoom: () => zoom.toggle(),
     'toggle-tags': () => {
+      if (busy()) return;
       const open = root.dataset.tags !== 'open';
       setTags(open);
       if (open) {
@@ -2196,10 +2241,10 @@ export function init(root: HTMLElement): void {
   root.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-action]');
     // The audio panel has buttons named like ours (finish, retry) and handles them itself.
-    if (!b || !root.contains(b) || b.closest('[data-audio]')) return;
+    if (!b || !root.contains(b) || b.closest('[data-audio], [data-footage]')) return;
     actions[b.dataset.action!]?.(b, e);
     // A clicked button keeps the focus; the space bar would press it again instead of playing.
-    if (e.detail > 0) b.blur();
+    if (e.detail > 0 && b !== sessionChip) b.blur();
   });
 
   for (const c of kindChips()) c.addEventListener('change', tagClip);
@@ -2251,7 +2296,7 @@ export function init(root: HTMLElement): void {
     void loadPickedFiles(dropped, startReview());
   });
 
-  // A tap outside puts away the recording popover and, on a phone, the clip drawer.
+  // A tap outside puts away popovers and, on a phone, the clip drawer.
   document.addEventListener('pointerdown', (e) => {
     const target = e.target as Element;
     if (playback.closeIfOutside(target)) swallowNextTap();
@@ -2261,6 +2306,10 @@ export function init(root: HTMLElement): void {
     }
     if (root.dataset.record === 'open' && !target.closest('[data-record-pop], [data-action="toggle-record"]')) {
       setRecord(false);
+      swallowNextTap();
+    }
+    if (!sessionPop.hidden && !sessionPop.contains(target) && !sessionChip.contains(target)) {
+      setSessionOpen(false);
       swallowNextTap();
     }
     if (root.dataset.tags === 'open' && !target.closest('.tagger')) {
@@ -2280,6 +2329,10 @@ export function init(root: HTMLElement): void {
     const to = e.relatedTarget as Node | null;
     if (to && !arrowMenu.contains(to) && to !== arrowButton) setArrowMenu(false);
   });
+  sessionPop.addEventListener('focusout', (e) => {
+    const to = e.relatedTarget as Node | null;
+    if (to && !sessionPop.contains(to) && to !== sessionChip) setSessionOpen(false);
+  });
 
   document.addEventListener('keydown', (e) => {
     // The tour's dialog handles its own keys (Esc is Saltar); none of the editor's shortcuts run under it.
@@ -2293,6 +2346,13 @@ export function init(root: HTMLElement): void {
     if (root.querySelector('dialog[data-confirm][open]')) return;
     if (root.dataset.signedIn === 'false') return;
     const target = e.target as HTMLElement;
+    if (e.key === 'Escape' && !sessionPop.hidden) {
+      e.preventDefault();
+      setSessionOpen(false);
+      sessionChip.focus();
+      return;
+    }
+    if (target.closest('[data-footage], [data-session-pop], [data-session-chip]')) return;
     // Escape puts away the arrow menu first and gives the focus back to its button.
     if (e.key === 'Escape' && !arrowMenu.hidden) {
       setArrowMenu(false);
@@ -2341,7 +2401,7 @@ export function init(root: HTMLElement): void {
       tagPill.focus();
       return;
     }
-    if (target.closest('input:not([type="range"]), select, textarea, [contenteditable], [data-audio], [data-footage]')) return;
+    if (target.closest('input:not([type="range"]), select, textarea, [contenteditable], [data-audio]')) return;
     if (e.altKey || e.metaKey) return;
     if (e.ctrlKey) {
       if (e.key.toLowerCase() === 'z') {
@@ -2478,6 +2538,7 @@ export function init(root: HTMLElement): void {
     say: (text) => say(text),
     putAway: () => {
       setRecord(false);
+      setSessionOpen(false);
       setArrowMenu(false);
       setTags(false);
       setOutbox(false);

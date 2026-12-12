@@ -15,9 +15,11 @@ interface Props {
 const { lang, timeZone, spots, surfers, demoFolder } = Astro.props;
 ---
 
-<section class="review-start prose" data-review-start aria-label={t(lang, 'review.newReview')}>
-  <h2>{t(lang, 'review.newReview')}</h2>
-  <SessionForm lang={lang} spots={spots} surfers={surfers} compact initial={defaultCard(timeZone)} />
+<section class="review-start prose" data-review-start>
+  <div class="session-setup" data-session-setup>
+    <h2>{t(lang, 'review.newReview')}</h2>
+    <SessionForm lang={lang} spots={spots} surfers={surfers} compact initial={defaultCard(timeZone)} />
+  </div>
   <p class="warn-text" data-empty-note role="status" hidden></p>
   <button type="button" class="btn primary" data-action="pick" data-lock>
     <span aria-hidden="true">📁</span> <span data-pick-label>{t(lang, 'review.openVideos')}</span>
@@ -47,6 +49,10 @@ const { lang, timeZone, spots, surfers, demoFolder } = Astro.props;
   .review-start h2 {
     margin: 0;
     font-family: var(--font-display);
+  }
+  .session-setup {
+    display: grid;
+    gap: var(--s-3);
   }
   .review-start .primary {
     min-height: 44px;

@@ -53,6 +53,8 @@ const texts: Texts = {
   deleteCapture: t(lang, 'review.deleteCapture'),
   finishCount: t(lang, 'review.finishCount'),
   sessionLocked: t(lang, 'review.sessionLocked'),
+  sessionComplete: t(lang, 'review.sessionComplete'),
+  sessionTime: { morning: t(lang, 'footage.morning'), afternoon: t(lang, 'footage.afternoon') },
   restored: t(lang, 'review.restored'),
   restoredFolder: t(lang, 'review.restoredFolder'),
   folderReadOnly: t(lang, 'review.folderReadOnly'),
@@ -189,6 +191,21 @@ const demoClips = [
     >
       ☰
     </button>
+    {!demo && (
+      <>
+        <button type="button" class="btn session-chip" data-action="toggle-session" data-session-chip data-lock aria-expanded="false" aria-controls="session-pop" hidden>
+          <span class="session-day" data-session-day></span>
+          <span class="session-spot" data-session-spot hidden></span>
+          <span class="session-surfers" data-session-surfers hidden>
+            <span aria-hidden="true">· 👥</span>
+            <span class="visually-hidden">{t(lang, 'review.sessionSurfers')}</span>
+            <span data-session-count></span>
+          </span>
+          <span aria-hidden="true">▾</span>
+        </button>
+        <div class="session-pop" id="session-pop" data-session-pop role="group" aria-label={t(lang, 'review.session')} tabindex="-1" hidden></div>
+      </>
+    )}
     <button type="button" class="btn bar-pick" data-action="pick-folder" data-lock title={t(lang, 'review.pickFolder')} aria-label={t(lang, 'review.pickFolder')}>
       <span aria-hidden="true">📁</span><span class="label">{t(lang, 'review.pickFolder')}</span>
     </button>
@@ -557,6 +574,7 @@ const demoClips = [
       type="button"
       class="tag-pill"
       data-action="toggle-tags"
+      data-lock
       aria-expanded={demo && !demoPending ? 'true' : 'false'}
       aria-controls="tag-pop"
       title={t(lang, 'review.tags')}
@@ -772,7 +790,8 @@ const demoClips = [
 
   .review input,
   .review select,
-  .record-pop {
+  .record-pop,
+  .session-pop {
     user-select: text;
     -webkit-user-select: text;
   }
@@ -799,6 +818,20 @@ const demoClips = [
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .bar > .session-chip {
+    flex: 0 1 auto;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+  .session-spot {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  @media (max-width: 479px) {
+    .session-spot {
+      display: none;
+    }
   }
   [data-view='empty'] .bar > :is(.reopen, [data-action='open-archived']) {
     display: none;
@@ -914,12 +947,20 @@ const demoClips = [
   }
   .record-pop {
     display: none;
-    position: absolute;
-    z-index: 30;
-    top: calc(100% + var(--s-2));
     right: 0;
     width: min(28rem, 100%);
     max-height: calc(100dvh - 8rem);
+  }
+  .session-pop {
+    left: 0;
+    width: min(34rem, 100%);
+    max-height: min(70dvh, calc(100dvh - 10rem));
+  }
+  .record-pop,
+  .session-pop {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + var(--s-2));
     overflow: auto;
     padding: var(--s-3);
     background: var(--c-paper);

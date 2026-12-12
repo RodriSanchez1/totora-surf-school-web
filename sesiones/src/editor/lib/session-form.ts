@@ -104,6 +104,9 @@ export function initSessionForm(root: HTMLFieldSetElement, options: Options): Se
     } else if (button?.dataset.action === 'remove-footage') {
       const index = cards.findIndex((card) => card.element.contains(button));
       if (index < 1) return;
+      if (cards[index].element.contains(document.activeElement)) {
+        root.querySelector<HTMLButtonElement>('[data-action="add-footage"]')?.focus();
+      }
       removeCard(index);
     } else {
       return;
