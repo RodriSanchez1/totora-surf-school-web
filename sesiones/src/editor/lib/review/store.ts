@@ -26,6 +26,7 @@ const LEGACY_DRAFT = 'draft';
 const THUMBS = 'thumbs';
 const USED = 'usedAt';
 const FOLDER = 'folder';
+const ARCHIVE = 'archive';
 
 function result<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -117,6 +118,23 @@ export class ReviewStore implements StateStore {
 
   saveFolder(handle: FileSystemDirectoryHandle): Promise<void> {
     return this.#put(KV, FOLDER, handle);
+  }
+
+  /** The archive folder picked last time; like the folder of clips, it stays through clear(). */
+  archive(): Promise<FileSystemDirectoryHandle | undefined> {
+    return this.#get<FileSystemDirectoryHandle>(KV, ARCHIVE);
+  }
+
+  saveArchive(handle: FileSystemDirectoryHandle): Promise<void> {
+    return this.#put(KV, ARCHIVE, handle);
+  }
+
+  splitArchive(id: string): Promise<FileSystemDirectoryHandle | undefined> {
+    return this.#get(KV, `split-archive:${id}`);
+  }
+
+  saveSplitArchive(id: string, handle: FileSystemDirectoryHandle): Promise<void> {
+    return this.#put(KV, `split-archive:${id}`, handle);
   }
 
   /** A clip's thumbnail kept from an earlier visit, by thumbKey. Reading it counts as using it. */

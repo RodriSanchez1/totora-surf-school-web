@@ -81,6 +81,30 @@ describe('review store', () => {
   });
 });
 
+describe('archive folder', () => {
+  it('reopens a pinned archive after the default changes', async () => {
+    const idb = fresh();
+    const store = await openReviewStore(idb);
+    const original = { name: 'first' } as FileSystemDirectoryHandle;
+    const current = { name: 'second' } as FileSystemDirectoryHandle;
+    await store.saveArchive(original);
+    await store.saveSplitArchive('id', original);
+    await store.saveArchive(current);
+    const reopened = await openReviewStore(idb);
+    expect(await reopened.splitArchive('id')).toEqual(original);
+    expect(await reopened.archive()).toEqual(current);
+  });
+
+
+  it('remembers the archive folder and keeps it through clear()', async () => {
+    const store = await openReviewStore(fresh());
+    expect(await store.archive()).toBeUndefined();
+    await store.saveArchive({ name: 'archive' } as unknown as FileSystemDirectoryHandle);
+    await store.clear();
+    expect(await store.archive()).toEqual({ name: 'archive' });
+  });
+});
+
 describe('thumbnail store', () => {
   const jpeg = (text: string) => new Blob([text], { type: 'image/jpeg' });
 
