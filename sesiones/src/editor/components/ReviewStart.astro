@@ -1,0 +1,96 @@
+---
+import { format, t, type Lang } from '../i18n';
+import type { SeedStudent } from '../lib/roster/roster';
+import { defaultCard } from '../lib/session-form';
+import SessionForm from './SessionForm.astro';
+
+interface Props {
+  lang: Lang;
+  timeZone: string;
+  spots: string[];
+  surfers: SeedStudent[];
+  demoFolder?: string;
+}
+
+const { lang, timeZone, spots, surfers, demoFolder } = Astro.props;
+---
+
+<section class="review-start prose" data-review-start>
+  <div class="session-setup" data-session-setup>
+    <h2>{t(lang, 'review.newReview')}</h2>
+    <SessionForm lang={lang} spots={spots} surfers={surfers} compact initial={defaultCard(timeZone)} />
+  </div>
+  <p class="warn-text" data-empty-note role="status" hidden></p>
+  <button type="button" class="btn primary" data-action="pick" data-lock>
+    <span aria-hidden="true">📁</span> <span data-pick-label>{t(lang, 'review.openVideos')}</span>
+  </button>
+  <button type="button" class="text-action" data-action="toggle-record" aria-controls={demoFolder ? undefined : 'record-pop'} aria-expanded={demoFolder ? undefined : 'false'}>
+    <span aria-hidden="true">🎙</span> {t(lang, 'review.recordTitle')}
+  </button>
+  <div class="history">
+    <button type="button" class="text-action" data-action="open-archived" data-lock hidden={!demoFolder}>
+      <span aria-hidden="true">🗂</span> {t(lang, 'review.openArchivedStart')}
+    </button>
+    <button type="button" class="text-action" data-action="reopen" data-lock hidden={!demoFolder}>
+      {demoFolder && format(t(lang, 'review.reopen'), { name: demoFolder })}
+    </button>
+  </div>
+</section>
+
+<style>
+  .review-start {
+    display: grid;
+    gap: var(--s-3);
+    width: 100%;
+    max-width: 34rem;
+    min-width: 0;
+    padding: var(--s-4);
+  }
+  .review-start h2 {
+    margin: 0;
+    font-family: var(--font-display);
+  }
+  .session-setup {
+    display: grid;
+    gap: var(--s-3);
+  }
+  .review-start .primary {
+    min-height: 44px;
+  }
+  /* In the editor a short screen scrolls the form inside the picture area; the main action stays in view. */
+  :global([data-state='empty']) .review-start .primary {
+    position: sticky;
+    bottom: var(--s-2);
+    z-index: 1;
+  }
+  .text-action {
+    min-height: 44px;
+    justify-self: start;
+    padding: var(--s-1) 0;
+    border: 0;
+    background: none;
+    color: var(--c-ink);
+    font: 15px/1.3 var(--font-head);
+    text-align: start;
+    text-decoration: underline;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .text-action:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .history {
+    display: grid;
+    border-top: var(--border);
+    padding-top: var(--s-1);
+  }
+  .history:not(:has(button:not([hidden]))) {
+    display: none;
+  }
+  .warn-text {
+    margin: 0;
+    color: var(--c-danger);
+    font-weight: 700;
+  }
+</style>

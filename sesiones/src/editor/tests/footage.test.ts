@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { audioSession, type SessionSource } from '../lib/audio/page';
 import { defaultTime, mergeFootage, parseMeta, toMeta, wasInWater, type Footage } from '../lib/footage';
 
 const card = (extra: Partial<Footage> = {}): Footage => ({
@@ -19,6 +20,27 @@ describe('defaultTime', () => {
 });
 
 describe('toMeta and parseMeta', () => {
+  it('snapshots the first date and all cards together with the audio times', () => {
+    const original = [card(), card({ date: '2026-10-27', surfers: ['ana'] })];
+    const cards = structuredClone(original);
+    const identity = Symbol();
+    const source: SessionSource = { reviewIdentity: () => identity, read: () => cards, onChange: () => () => {} };
+    const { date, footage } = audioSession(source);
+    cards[0].date = '2026-10-28';
+    cards[1].surfers.push('leo');
+    cards.pop();
+
+    const audio = {
+      'recording.webm': { start: '2026-10-27T21:30:12.100Z' },
+      'picked.m4a': { modified: '2026-10-27T22:10:00.000Z' },
+    };
+    expect(JSON.parse(toMeta(date, footage, audio))).toEqual({
+      talkDate: original[0].date,
+      footage: original,
+      audio,
+    });
+  });
+
   it('round-trips', () => {
     const text = toMeta('2026-10-27', [card(), card({ time: 'afternoon', spot: undefined })]);
     expect(parseMeta(text)).toEqual({

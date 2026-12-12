@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { Footage } from '../lib/footage';
 import { ANALYSIS_DIR, FolderStore } from '../lib/review/folder-store';
 import { videosIn } from '../lib/review/folder';
-import { emptyState, setTags } from '../lib/review/state';
+import { newLog } from '../lib/review/log';
+import { emptyState, setTags, type Draft } from '../lib/review/state';
 import { FakeDir } from './fake-fs';
 
 const tagged = setTags(emptyState(), 'C0001.MP4', { surfers: ['juan'], kinds: [] });
@@ -22,6 +24,29 @@ describe('FolderStore', () => {
     const analysis = root.entries.get(ANALYSIS_DIR) as FakeDir;
     expect([...analysis.entries.keys()]).toEqual(['review.json']);
     expect(await new FolderStore(root.handle).state()).toEqual(tagged);
+  });
+
+  it.each(['with cards', 'without cards'])('reopens a saved draft %s', async (variant) => {
+    const root = new FakeDir('clips');
+    const log = newLog('2026-10-27', '2026-10-27_183012', new Date('2026-10-27T21:30:12Z'));
+    const footage: Footage[] = [
+      { date: log.talkDate, time: 'morning', surfers: ['juan'] },
+      { date: log.talkDate, time: 'afternoon', spot: 'North', surfers: [] },
+    ];
+    const file = `${log.group}_cap-1.jpg`;
+    const draft: Draft = {
+      log: {
+        ...log,
+        events: [{ type: 'capture', at: log.startedAt, clip: 'C0001.MP4', t: 1, id: '183012-1', file, surfers: ['juan'] }],
+        ...(variant === 'with cards' ? { footage } : {}),
+      },
+      sessions: { [`${log.group}.review.json`]: 'https://upload' },
+      uploaded: [file],
+    };
+    const state = { ...tagged, draft };
+    await new FolderStore(root.handle).saveState(state);
+
+    expect(await new FolderStore(root.handle).state()).toStrictEqual(state);
   });
 
   it('keeps each capture in .analysis/captures and removes it', async () => {

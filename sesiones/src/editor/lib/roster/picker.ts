@@ -11,8 +11,11 @@ export interface Picker {
   value(): string[];
   /** Replaces the selection. Does not call `onChange`. */
   set(ids: string[]): void;
+  /** Recomputes suggestions after the priority source changes. */
+  refresh(): void;
   setDisabled(disabled: boolean): void;
   focus(): void;
+  dispose(): void;
 }
 
 export interface PickerOptions {
@@ -103,6 +106,8 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
 
   function render(): void {
     if (editing) return;
+    const active = document.activeElement as HTMLElement | null;
+    const focused = active && list.contains(active) ? active : null;
     const students = o.roster.list();
     const { shown, canAdd } = suggest(students, {
       query: query.value,
@@ -119,6 +124,12 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
     addButton.hidden = !(canAdd && typed);
     if (typed) addButton.textContent = format(texts.add, { name: typed });
     if (empty) empty.hidden = students.length > 0;
+    if (focused) {
+      const next = [...list.querySelectorAll<HTMLButtonElement>('[data-student], [data-rename]')].find(
+        (button) => button.dataset.student === focused.dataset.student && button.dataset.rename === focused.dataset.rename,
+      );
+      (next ?? query).focus();
+    }
   }
 
   function changed(): void {
@@ -194,6 +205,8 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
       } else if (e.key === 'Escape') {
         e.stopPropagation();
         finish(false);
+        const pencil = [...list.querySelectorAll<HTMLButtonElement>('[data-rename]')].find((button) => button.dataset.rename === id);
+        (pencil ?? query).focus();
       }
     });
     input.addEventListener('blur', () => finish(true));
@@ -219,7 +232,7 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
     if (pick) toggle(pick.dataset.student!);
   });
 
-  o.roster.onChange(render);
+  const unsubscribe = o.roster.onChange(render);
   import('./avatar')
     .then((m) => {
       avatarUrl = m.avatarUrl;
@@ -229,6 +242,7 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
 
   const picker: Picker = {
     value,
+    refresh: render,
     set(ids) {
       sets++;
       selected.clear();
@@ -236,12 +250,19 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
       render();
     },
     setDisabled(next) {
+      if (next === disabled) return;
+      if (next) sets++;
       disabled = next;
       query.disabled = next;
       addButton.disabled = next;
       render();
     },
     focus: () => query.focus(),
+    dispose() {
+      sets++;
+      unsubscribe();
+      pickers.delete(el);
+    },
   };
   pickers.set(el, picker);
   render();

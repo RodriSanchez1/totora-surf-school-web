@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { Footage } from '../lib/footage';
 import { findClips, listArchived } from '../lib/review/archived';
+import { FolderStore } from '../lib/review/folder-store';
 import { emptyState, type FolderState } from '../lib/review/state';
 import { FakeDir } from './fake-fs';
 
@@ -41,6 +43,24 @@ describe('listArchived', () => {
 
   it('is empty without a Registro folder', async () => {
     expect(await listArchived(new FakeDir('archive').handle)).toEqual([]);
+  });
+
+  it('reopens an archived upload with its session cards and no draft', async () => {
+    const root = new FakeDir('archive');
+    const day = '2026-12-07';
+    const footage: Footage[] = [
+      { date: day, time: 'morning', surfers: ['ana'] },
+      { date: day, time: 'afternoon', spot: 'North', surfers: ['bo'] },
+    ];
+    const saved: FolderState = {
+      ...emptyState(),
+      uploads: [{ group: `${day}_183012`, talkDate: day, at: `${day}T22:00:00.000Z`, captures: [], clips: {}, footage }],
+    };
+    const store = new FolderStore(root.handle, ['Registro', day, 'analisis']);
+    await store.saveState(saved);
+
+    const [review] = await listArchived(root.handle);
+    expect(review?.state).toStrictEqual(saved);
   });
 });
 

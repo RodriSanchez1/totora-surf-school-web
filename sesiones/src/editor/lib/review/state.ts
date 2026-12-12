@@ -3,7 +3,8 @@
  * reviews already in Drive. Kept in the folder (folder-store.ts) or, without one, in this browser (store.ts).
  * Pure: every change returns a new state.
  */
-import type { ClipTags, ReviewEvent, ReviewLog } from './log';
+import type { Footage } from '../footage';
+import { reviewName, type ClipTags, type ReviewEvent, type ReviewLog } from './log';
 
 export type CaptureEvent = Extract<ReviewEvent, { type: 'capture' }>;
 
@@ -20,6 +21,8 @@ export interface Draft {
 export interface Upload {
   group: string;
   talkDate: string;
+  /** Surf sessions included in the uploaded review. Missing in older uploads. */
+  footage?: Footage[];
   /** When the upload finished (ISO). */
   at: string;
   /** Its captures as uploaded, each with its clip's surfers. The images stay in the store. */
@@ -66,6 +69,39 @@ export interface LegacyDraft extends Draft {
 
 export function emptyState(): FolderState {
   return { version: 1, clips: {}, draft: null, uploads: [] };
+}
+
+/**
+ * Selects editable session cards. A draft keeps its own; a new review starts from the fallback (the start card
+ * or today's defaults). Only an archived review (`archive`) shows the session of its last upload.
+ */
+export function formForReview(state: FolderState, fallback: Footage[], { archive = false }: { archive?: boolean } = {}) {
+  const record = state.draft ? state.draft.log : archive ? state.uploads.at(-1) : undefined;
+  if (record?.footage?.length) {
+    return { cards: structuredClone(record.footage), incomplete: false };
+  }
+  if (record) {
+    const first = { ...fallback[0], date: record.talkDate || fallback[0].date, spot: undefined, surfers: [] };
+    return { cards: [first], incomplete: Boolean(state.draft) };
+  }
+  return { cards: structuredClone(fallback), incomplete: false };
+}
+
+/** The first day names the review's files, so it is fixed once the draft has an event or an uploaded part. */
+export function dayLocked(draft: Draft | null): boolean {
+  return !!draft && (draft.log.events.length > 0 || draft.uploaded.length > 0);
+}
+
+/** Edited JSON needs a new resumable upload. Completed captures can still be reused. */
+export function withFootage(draft: Draft, footage: Footage[]): Draft {
+  const sessions = { ...draft.sessions };
+  delete sessions[reviewName(draft.log.group)];
+  const { talkDate, group } = draft.log;
+  const day = footage[0]?.date;
+  // While nothing is named after the day, the review follows its first session's day.
+  const move = day && day !== talkDate && !dayLocked(draft) && group.startsWith(talkDate);
+  const named = move ? { talkDate: day, group: day + group.slice(talkDate.length) } : {};
+  return { ...draft, log: { ...draft.log, ...named, footage }, sessions };
 }
 
 export function hasTags(tags: ClipTags): boolean {
@@ -130,7 +166,14 @@ export function afterUpload(state: FolderState, at: string): FolderState {
   const draft = state.draft;
   if (!draft) return state;
   const captures = draftCaptures(state).map((e) => ({ ...e, surfers: clipTags(state, e.clip).surfers }));
-  const upload: Upload = { group: draft.log.group, talkDate: draft.log.talkDate, at, captures, clips: { ...state.clips } };
+  const upload: Upload = {
+    group: draft.log.group,
+    talkDate: draft.log.talkDate,
+    at,
+    captures,
+    clips: { ...state.clips },
+    ...(draft.log.footage ? { footage: structuredClone(draft.log.footage) } : {}),
+  };
   return { ...state, draft: null, uploads: [...state.uploads, upload] };
 }
 
@@ -148,7 +191,11 @@ export function afterDiscard(state: FolderState): FolderState {
 
 /** Whether there is anything worth keeping. */
 export function hasWork(state: FolderState): boolean {
-  return !!state.draft?.log.events.length || Object.keys(state.clips).length > 0 || state.uploads.length > 0;
+  return hasDraftWork(state.draft) || Object.keys(state.clips).length > 0 || state.uploads.length > 0;
+}
+
+function hasDraftWork(draft: Draft | null): boolean {
+  return !!(draft?.log.events.length || draft?.log.footage?.length);
 }
 
 /** The state from an old browser draft. A draft older than tags gets them from its captures' surfers. */
@@ -165,7 +212,7 @@ export function fromDraft(old: LegacyDraft): FolderState {
   return {
     version: 1,
     clips: Object.fromEntries(Object.entries(tags).filter(([, t]) => hasTags(t))),
-    draft: draft.log.events.length ? draft : null,
+    draft: hasDraftWork(draft) ? draft : null,
     uploads: [],
   };
 }

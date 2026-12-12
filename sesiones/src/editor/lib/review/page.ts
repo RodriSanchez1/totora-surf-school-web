@@ -7,6 +7,8 @@ import { dayMonth, todayIn } from '../calendar';
 import { format } from '../../i18n';
 import { ask, confirmIn } from '../confirm';
 import { googleAccount, loadGoogle, LoginError, SIGNED_IN } from '../audio/google';
+import type { Footage } from '../footage';
+import { init as initAudio } from '../audio/page';
 import { folderIn, send, verifyAccess, PermissionError, type Dependencies } from '../audio/upload';
 import { adjacentClip, clock, DEFAULT_FPS, length, middleEllipsis, position, scrubFrames, sortClips, stepFrame, type Clip } from './clips';
 import { Sketch, type Tool } from './draw';
@@ -15,7 +17,7 @@ import { initMotion } from './motion-page';
 import { initReverse } from './reverse-page';
 import { initPlayback } from './playback-page';
 import { cursorFor, ICONS } from './icons';
-import { placeMenu } from './menu';
+import { archiveActions, placeMenu, shortcutsAvailable } from './menu';
 import { askWrite, canPickFolder, canRead, isVideo, pickFolder, removeVideos, uniqueDirs, videosIn } from './folder';
 import { FolderStore } from './folder-store';
 import { apart, pickArchive } from './archive-fs';
@@ -47,10 +49,13 @@ import {
   draftCaptures,
   emptyState,
   forgetClips,
+  formForReview,
+  dayLocked,
   hasWork,
   setTags as withTags,
   uploadedCaptures,
   withDelete,
+  withFootage,
   type Draft,
   type FolderState,
 } from './state';
@@ -58,8 +63,9 @@ import { openReviewStore, type ReviewStore, type StateStore } from './store';
 import { thumbKey, thumbTime } from './thumbs';
 import { initListWidth } from './list-width-page';
 import { initTour, type Tour } from './tour-page';
-import { initPicker, pickerOf } from '../roster/picker';
+import { initPicker } from '../roster/picker';
 import { rosterFor } from '../roster/sync';
+import { defaultCard, initSessionForm } from '../session-form';
 
 /** Texts built by the script; the rest already comes in the HTML. */
 export interface Texts {
@@ -74,6 +80,8 @@ export interface Texts {
   deleteCapture: string;
   finishCount: string;
   sessionLocked: string;
+  sessionComplete: string;
+  sessionTime: Record<Footage['time'], string>;
   restored: string;
   restoredFolder: string;
   folderReadOnly: string;
@@ -156,6 +164,16 @@ interface Entry extends Clip {
   item: HTMLElement;
 }
 
+interface SetupSession {
+  cards: Footage[];
+  identity: symbol;
+}
+
+interface ReviewStart {
+  /** Only a start from the empty setup can bring unsaved cards to a different destination. */
+  setup?: SetupSession;
+}
+
 /** Characters of a file name shown in the clip list before the middle is cut. */
 const NAME_MAX = 14;
 /** While playing, the time readout and the seek bar are painted at most this often (ms). */
@@ -197,7 +215,6 @@ export function init(root: HTMLElement): void {
       navigator.onLine ? Promise.resolve() : new Promise((r) => addEventListener('online', () => r(), { once: true })),
   };
 
-  const dateInput = $<HTMLInputElement>('[data-date]');
   const field = $('[data-field]');
   const lockIcon = $('[data-lock-icon]');
   const lockWhy = $('[data-lock-why]');
@@ -215,12 +232,32 @@ export function init(root: HTMLElement): void {
   const messageBox = $('[data-message-box]');
   const retryButton = $('[data-action="retry"]');
   const { roster, config } = rosterFor()!;
+  const sessionListeners = new Set<() => void>();
+  let reviewIdentity = Symbol();
+  let reviewAttached = false;
+  const firstDay = $<HTMLInputElement>('[data-footage-date]');
+  lockWhy.id = 'lock-why';
+  firstDay.setAttribute('aria-describedby', lockWhy.id);
+  const sessionElement = $<HTMLFieldSetElement>('[data-footage]');
+  const sessionSetup = $('[data-session-setup]');
+  const sessionPop = $('[data-session-pop]');
+  const sessionChip = $<HTMLButtonElement>('[data-session-chip]');
+  const sessionDay = $('[data-session-day]');
+  const sessionSpot = $('[data-session-spot]');
+  const sessionSurfers = $('[data-session-surfers]');
+  const sessionCount = $('[data-session-count]');
+  const session = initSessionForm(sessionElement, {
+    roster,
+    config,
+    timeZone,
+    onChange: editSession,
+  });
   const tagPop = $('[data-tag-pop]');
   /** Who surfs in the open clip: the roster's picker. The footage cards' picks come first in its list. */
   const tagPicker = initPicker($('[data-tag-pop] [data-student-picker]'), {
     roster,
     config,
-    priority: () => [...document.querySelectorAll('[data-footage-card] [data-student-picker]')].flatMap((el) => pickerOf(el)?.value() ?? []),
+    priority: () => session.read().flatMap((card) => card.surfers),
     onChange: () => tagClip(),
   });
   const tagPill = $('[data-action="toggle-tags"]');
@@ -230,9 +267,12 @@ export function init(root: HTMLElement): void {
   const locked = () => [...root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-lock]')];
   const interactive = [...root.querySelectorAll<HTMLElement>('.rail, .transport, .tagger')];
   const clipsPanel = $('[data-clip-list]').closest<HTMLElement>('.clips')!;
-  /** The keyboard shortcuts: a modal dialog from the ⌨ button (not on /design/'s demo, which has no script). */
+  const moreToggle = $('[data-action="toggle-more"]');
+  const morePop = $('[data-more-pop]');
   const keysDialog = root.querySelector<HTMLDialogElement>('[data-keys]');
-  const keysButton = root.querySelector<HTMLElement>('[data-action="keys"]');
+  const keysButton = $<HTMLButtonElement>('[data-action="keys"]');
+  const coarsePointer = matchMedia('(pointer: coarse)');
+  const narrowBar = matchMedia('(max-width: 479px)');
   /** The question before deleting (ConfirmDialog.astro). The recorder panel inside has its own. */
   const confirmDialog = confirmIn(root);
   const filesInput = $<HTMLInputElement>('[data-files]');
@@ -242,22 +282,27 @@ export function init(root: HTMLElement): void {
   const landscape = matchMedia('(orientation: landscape) and (max-height: 500px)');
   const sketchCanvas = $<HTMLCanvasElement>('[data-sketch]');
   const sketch = new Sketch(sketchCanvas);
-  /** The bar's archive buttons; the archived-review dialog has a second «change folder» of its own. */
-  const openArchivedButton = $<HTMLButtonElement>('[data-action="open-archived"]');
+  const openArchivedButtons = root.querySelectorAll<HTMLButtonElement>('[data-action="open-archived"]');
+  const reopenButtons = root.querySelectorAll<HTMLButtonElement>('[data-action="reopen"]');
   const splitButton = $<HTMLButtonElement>('[data-action="split"]');
-  const changeArchiveButton = $<HTMLButtonElement>('.bar-archive[data-action="change-archive"]');
+  const changeArchiveButton = morePop.querySelector<HTMLButtonElement>('[data-action="change-archive"]')!;
   const splitWhy = $('[data-split-why]');
   const splitNote = $('[data-split-note]');
   const archivedDialog = $<HTMLDialogElement>('dialog[data-archived]');
+  const archiveModal = typeof archivedDialog.showModal === 'function';
   const archivedList = $('[data-archived-list]');
   const archivedEmpty = $('[data-archived-empty]');
+  let archiveOpener: HTMLElement | undefined;
 
   /** The browser's store: the last folder, and the work when the clips come without a folder to write to. */
   let browser: ReviewStore | null = null;
   /** Where the work is kept now: the folder's .analysis/ or the browser. */
   let store: StateStore | null = null;
+  let diskCaptures: FolderStore | null = null;
   /** Which store the shown state came from: nothing loaded yet, the browser, or a folder. */
   let place: 'none' | 'browser' | 'folder' = 'none';
+  let destinationLoad: Promise<void> | undefined;
+  let restoringFolder: Promise<void> | undefined;
   /** The work on the clips open now: tags, the review in progress and the uploaded reviews. */
   let state: FolderState = emptyState();
   /** Captures kept in memory too, in case the store fails. */
@@ -273,14 +318,12 @@ export function init(root: HTMLElement): void {
   let uploading = false;
   /** While a split moves the clips out, nothing may touch the state, the folder or a clip file. */
   let splitting = false;
-  /** An upload or a split is running: the state, the folder and the open clip are not to be touched. */
-  const busy = () => uploading || splitting;
-  // Finish loading the folder before an upload or split starts using its state and clip list.
-  let loadingFolder = false;
+  /** Work stays with the current store until a destination change, upload or split finishes. */
+  const busy = () => uploading || splitting || !!destinationLoad;
   /** The folder the split archives into, remembered in the browser; null until picked. */
   let archiveHandle: FileSystemDirectoryHandle | null = null;
   /** Non-null while an archived review is open (its clips come from the archive, not from a day folder). */
-  let archived: { label: string } | null = null;
+  let archived: { day: string; label: string } | null = null;
   /** The reviews listed in the archived-review dialog, by row index. */
   let archivedReviews: ArchivedReview[] = [];
   /** Thumbnail passes that may still hold a clip file, including a pass from the previous folder load. */
@@ -481,17 +524,10 @@ export function init(root: HTMLElement): void {
       outboxToggle.hidden = !pending && !uploadedCaptures(state).length;
       if (!uploading) paintFinish(format(texts.finishCount, { n: pending }), String(pending));
     }
-    const finishButton = root.querySelector<HTMLButtonElement>('[data-action="finish"]');
+    const finishButton = outboxPanel.querySelector<HTMLButtonElement>('[data-action="finish"]');
     // Not while lock() holds it: a split reloads the folder (and paints this) before it lets go.
     if (finishButton && !busy()) finishButton.disabled = !pending;
-    dateInput.disabled = busy() || !!draft;
-    const why = draft ? texts.sessionLocked : '';
-    // The reason is for touch and screen readers too, not only a tooltip.
-    dateInput.title = why;
-    field.title = why;
-    field.toggleAttribute('data-locked', !!draft);
-    lockIcon.hidden = !draft;
-    lockWhy.textContent = why;
+    paintSession();
     $('[data-action="discard"]').hidden = !draft;
     for (const c of clips) {
       c.item.classList.toggle('has-capture', allCaptures().some((e) => e.clip === c.file.name));
@@ -499,6 +535,38 @@ export function init(root: HTMLElement): void {
     }
     paintShots();
     paintSplit();
+  }
+
+  function paintSession() {
+    const draft = state.draft;
+    // A recording names its files after the day too, so the day waits until it ends.
+    const talk = root.querySelector<HTMLElement>('[data-audio]')?.dataset.state;
+    const locked = dayLocked(draft) || talk === 'recording' || talk === 'cut';
+    session.lock(locked, busy());
+    const why = locked ? texts.sessionLocked : '';
+    firstDay.title = why;
+    field.title = why;
+    field.toggleAttribute('data-locked', locked);
+    lockIcon.hidden = !locked;
+    lockWhy.textContent = why;
+    const destination = reviewAttached ? sessionPop : sessionSetup;
+    if (sessionElement.parentElement !== destination) destination.append(sessionElement);
+    sessionSetup.hidden = reviewAttached;
+    sessionChip.hidden = !reviewAttached;
+    if (!reviewAttached) {
+      setSessionOpen(false);
+      return;
+    }
+
+    const incomplete = !!draft && !draft.log.footage?.length;
+    const cards = session.read();
+    const first = cards[0];
+    sessionDay.textContent = `${dayMonth(first.date)} · ${incomplete ? texts.sessionComplete : texts.sessionTime[first.time]}`;
+    sessionSpot.hidden = incomplete || !first.spot;
+    sessionSpot.textContent = sessionSpot.hidden ? '' : `· ${first.spot}`;
+    sessionSpot.title = first.spot ?? '';
+    sessionSurfers.hidden = incomplete;
+    sessionCount.textContent = String(new Set(cards.flatMap((card) => card.surfers)).size);
   }
 
   /** What a split would move now: each clip on the day the list shows for it, to its students or the record. */
@@ -521,9 +589,14 @@ export function init(root: HTMLElement): void {
   /** The archive buttons (only where a folder can be picked) and the note on a clip that was already split. */
   function paintSplit() {
     const can = canPickFolder();
-    openArchivedButton.hidden = !can;
-    changeArchiveButton.hidden = !(can && archiveHandle);
-    splitButton.hidden = !(can && place === 'folder' && folderHandle && !archived && hasSplitWork(splitItems()));
+    const archive = archiveActions(can, !!archiveHandle, busy(), archiveModal);
+    for (const button of openArchivedButtons) {
+      button.hidden = !archive.open;
+      button.disabled = archive.disabled;
+    }
+    changeArchiveButton.hidden = !archive.change;
+    changeArchiveButton.disabled = archive.disabled;
+    splitButton.hidden = !(can && store instanceof FolderStore && folderHandle && !archived && hasSplitWork(splitItems()));
     const waits = splitWaits();
     const why = waits ? texts.splitWaitUpload : '';
     // While an upload or a split runs, lock() holds every button: nothing is enabled from here.
@@ -531,6 +604,7 @@ export function init(root: HTMLElement): void {
     splitButton.title = why || texts.split;
     splitWhy.textContent = why;
     paintSplitNote();
+    paintMore();
   }
 
   function paintSplitNote() {
@@ -565,11 +639,15 @@ export function init(root: HTMLElement): void {
     outboxToggle?.setAttribute('aria-label', long);
   }
 
-  /** While an upload or a split runs, nothing that changes the draft can be touched, and no clip opens. */
+  /** Keep review controls still during destination changes, uploads and splits. */
   function lock(on: boolean) {
-    root.dataset.uploading = String(on);
+    root.dataset.uploading = String(uploading || splitting);
     for (const b of locked()) b.disabled = on;
-    dateInput.disabled = on || !!state.draft;
+    if (on) {
+      setSessionOpen(false);
+      setTags(false);
+    }
+    paintSession();
     tagPicker.setDisabled(on);
     list.inert = on;
   }
@@ -594,10 +672,23 @@ export function init(root: HTMLElement): void {
   function ensureDraft(): Draft {
     if (!state.draft) {
       const now = new Date();
-      const date = dateInput.value;
-      state = { ...state, draft: { log: newLog(date, `${date}_${clockIn(timeZone, now)}`, now), sessions: {}, uploaded: [] } };
+      const footage = session.read();
+      const date = footage[0].date;
+      const log = { ...newLog(date, `${date}_${clockIn(timeZone, now)}`, now), footage };
+      state = { ...state, draft: { log, sessions: {}, uploaded: [] } };
     }
     return state.draft!;
+  }
+
+  function editSession() {
+    if (busy()) return;
+    if (reviewAttached) {
+      if (state.draft) state = { ...state, draft: withFootage(state.draft, session.read()) };
+      else ensureDraft();
+      persist();
+      paintStatus();
+    }
+    sessionListeners.forEach((listener) => listener());
   }
 
   function record(event: NewEvent) {
@@ -638,9 +729,9 @@ export function init(root: HTMLElement): void {
     thumbUrls = [];
     clips = [];
     current = null;
+    root.dataset.hasClips = files.length ? 'true' : 'false';
     paintSplit();
     list.replaceChildren();
-    root.dataset.hasClips = files.length ? 'true' : 'false';
     const note = $('[data-empty-note]');
     note.hidden = !!files.length;
     note.textContent = texts.noVideos;
@@ -1181,7 +1272,10 @@ export function init(root: HTMLElement): void {
   // --- Upload ---
 
   async function blobOf(file: string): Promise<Blob | undefined> {
-    return blobs.get(file) ?? (await store?.capture(file).catch(() => undefined));
+    const disk = diskCaptures;
+    return blobs.get(file)
+      ?? (await store?.capture(file).catch(() => undefined))
+      ?? (await disk?.capture(file).catch(() => undefined));
   }
 
   /** "Subiendo 2 de 4…" in the toast and inside the upload button. */
@@ -1213,13 +1307,14 @@ export function init(root: HTMLElement): void {
     if (!current && clips.length) void open(clips[0], false);
     if (!clips.length) {
       root.dataset.hasClips = 'false';
+      paintMore();
       setView('empty');
     }
     return { removed, failed };
   }
 
   async function finish() {
-    if (busy() || loadingFolder) return;
+    if (busy()) return;
     if (!pendingCount(state)) return say(texts.nothing, 'warn');
     if (!deps || !folderId) return;
     // Only changed tags and no review yet: the upload is a review with no captures.
@@ -1273,6 +1368,7 @@ export function init(root: HTMLElement): void {
       });
       // Everything stays: the review joins the uploads and its captures get their ✓.
       state = afterUpload(state, new Date().toISOString());
+      replaceSession(state, undefined, archived?.day);
       persist();
       await writes;
       $('[data-restored]').hidden = true;
@@ -1310,16 +1406,19 @@ export function init(root: HTMLElement): void {
   }
 
   async function discard() {
-    if (busy()) return;
+    const draft = state.draft;
+    if (!draft || busy()) return;
     const yes = await ask(confirmDialog, {
       title: texts.discardTitle,
       body: texts.discardBody,
       confirm: texts.discardYes,
       cancel: texts.discardNo,
     });
-    if (!yes || busy()) return;
+    if (!yes || busy() || state.draft !== draft) return;
     const files = draftCaptures(state).map((e) => e.file);
     state = afterDiscard(state);
+    reviewIdentity = Symbol();
+    replaceSession(state, undefined, archived?.day);
     persist();
     const s = store;
     for (const file of files) {
@@ -1355,55 +1454,118 @@ export function init(root: HTMLElement): void {
 
   // --- Folder ---
 
-  /** Shows a state: its tags, its captures and, with a review in progress, the notice that it goes on. */
-  async function show(next: FolderState, inFolder: boolean) {
+  function startReview(): ReviewStart {
+    return { setup: reviewAttached ? undefined : { cards: session.read(), identity: reviewIdentity } };
+  }
+
+  function replaceSession(next: FolderState, setup?: SetupSession, archiveDay?: string) {
+    const defaults = defaultCard(timeZone);
+    if (archiveDay) defaults.date = archiveDay;
+    const { cards } = formForReview(next, setup?.cards ?? [defaults], { archive: !!archiveDay });
+    session.replace(cards);
+  }
+
+  /** Shows the review belonging to the store already selected by the caller. */
+  async function show(next: FolderState, inFolder: boolean, options: {
+    start?: ReviewStart;
+    attached?: boolean;
+    sameReview?: boolean;
+    archiveDay?: string;
+  } = {}) {
+    // Only a draft carries a session forward: after an upload the next review starts from the start card.
+    const record = next.draft?.log;
+    const { start, attached = true, sameReview, archiveDay } = options;
+    // An empty passive restore leaves the editable setup alone, even if it finished after the coach typed.
+    const keepSetup = !start && !reviewAttached && !record && !archiveDay;
+    const setup = record ? undefined : start?.setup;
+    if (!keepSetup) {
+      if (!sameReview) reviewIdentity = setup?.identity ?? Symbol();
+      replaceSession(next, setup, archiveDay);
+    }
     state = next;
+    reviewAttached = attached || !!record;
+    if (start && !record) {
+      ensureDraft();
+      persist();
+    }
     blobs.clear();
     const draft = state.draft;
-    if (draft) dateInput.value = draft.log.talkDate;
     $('[data-restored]').hidden = !draft?.log.events.length;
     $('[data-restored-text]').textContent = draft
-      ? format(inFolder ? texts.restoredFolder : texts.restored, { date: dayMonth(draft.log.talkDate), n: draftCaptures(state).length })
+      ? format(inFolder ? texts.restoredFolder : texts.restored, { date: dayMonth(firstDay.value), n: draftCaptures(state).length })
       : '';
     syncTags();
     paintStatus();
     await renderShots();
   }
 
-  /** Keeps the work in this browser: files picked one by one, other browsers, or a folder the page cannot write to. */
-  async function useBrowser() {
-    if (place === 'browser') return;
-    await writes;
-    place = 'browser';
-    store = browser;
-    saveWarned = false;
-    await show((await browser?.state().catch(() => undefined)) ?? emptyState(), false);
+  /** Serialize destination changes, including file and drop loads, before any new work can use the store. */
+  function changeDestination(load: () => Promise<void>) {
+    if (busy()) return;
+    destinationLoad = Promise.resolve().then(load).catch((error) => {
+      if ((error as DOMException).name !== 'AbortError') console.error(error);
+    }).finally(() => {
+      destinationLoad = undefined;
+      lock(false);
+      paintStatus();
+    });
+    lock(true);
+    return destinationLoad;
   }
 
-  /** Keeps the work in the folder's .analysis/. A folder with none takes the browser's unfinished work, once. */
-  async function useFolder(handle: FileSystemDirectoryHandle) {
+  /** Files picked individually share the browser review, apart from any directory. */
+  async function useBrowser(start?: ReviewStart) {
+    await browserReady;
+    await writes;
+    if (start && place === 'browser' && reviewAttached) {
+      // Reselecting files keeps the open review and its audio identity.
+      if (!state.draft && !state.uploads.length) {
+        ensureDraft();
+        persist();
+      }
+      return;
+    }
+    const next = place === 'browser' ? state : (await browser?.state().catch(() => undefined)) ?? emptyState();
+    if (!start) {
+      while (destinationLoad) await destinationLoad;
+      if (place !== 'none') return;
+    }
+    place = 'browser';
+    store = browser;
+    diskCaptures = null;
+    saveWarned = false;
+    await show(next, false, { start, attached: !!start });
+  }
+
+  async function folderFallback(handle: FileSystemDirectoryHandle, create = true) {
+    await browserReady;
+    const scoped = create ? browser?.forFolder(handle) : browser?.forFolder(handle, false);
+    return (await scoped?.catch((error) => console.error(error))) ?? null;
+  }
+
+  /** Use the directory's own state or its browser fallback. Never overwrite an unreadable review.json. */
+  async function useFolder(handle: FileSystemDirectoryHandle, foundClips: boolean) {
     await writes;
     const folder = new FolderStore(handle);
-    // No permission, or media that refuses writes (a locked SD card): the work goes to the browser.
-    if (!(await folder.writable())) {
-      say(texts.folderReadOnly, 'warn');
-      place = 'none';
-      return useBrowser();
-    }
     let next: FolderState | undefined;
     try {
       next = await folder.state();
-    } catch (e) {
-      // A review.json it cannot read is never overwritten: the work goes to the browser this time.
-      console.error(e);
+    } catch (error) {
+      console.error(error);
       say(texts.saveFailed, 'error', true);
-      place = 'none';
-      return useBrowser();
+      const fallback = await folderFallback(handle);
+      return { target: fallback, next: await fallback?.state().catch(() => undefined) };
     }
-    place = 'folder';
-    store = folder;
-    saveWarned = false;
-    await show(next ?? (await adopt(folder)) ?? emptyState(), true);
+    const writable = await folder.writable();
+    const fallback = await folderFallback(handle, !writable);
+    const saved = await fallback?.state().catch(() => undefined);
+    // A review already stored by this browser stays available if the directory becomes writable.
+    if (writable && !saved) {
+      next ??= foundClips ? await adopt(folder) : undefined;
+      return { target: folder, next };
+    }
+    if (!writable) say(texts.folderReadOnly, 'warn');
+    return { target: fallback, next: saved ?? next, disk: folder };
   }
 
   /**
@@ -1430,57 +1592,106 @@ export function init(root: HTMLElement): void {
     return old;
   }
 
-  async function loadFolder(handle: FileSystemDirectoryHandle, reloadAfterSplit = false) {
-    if (loadingFolder || (busy() && !reloadAfterSplit)) return;
-    loadingFolder = true;
-    try {
-      const found = await videosIn(handle);
-      folderHandle = handle;
-      archived = null;
-      // Names that repeat across subfolders are left out (they cannot be deleted safely, see uniqueDirs).
-      dirs = uniqueDirs(found);
-      await useFolder(handle);
-      await loadFiles(found.map((v) => v.file));
-    } finally {
-      loadingFolder = false;
+  async function loadFolder(handle: FileSystemDirectoryHandle, start?: ReviewStart, reloadAfterSplit = false) {
+    const found = await videosIn(handle);
+    await browserReady;
+    const { target, next, disk } = await useFolder(handle, found.length > 0);
+    const sameFolder = handle === folderHandle ||
+      (!!folderHandle && await handle.isSameEntry?.(folderHandle).catch(() => false));
+    const keepMemory = sameFolder && reviewAttached && !target && !store;
+    const saved = keepMemory || (next && (next.draft || hasWork(next) || resumingSplit(next) || Object.keys(next.splitPending ?? {}).length));
+    if (start && !found.length && !saved) {
+      const note = $('[data-empty-note]');
+      note.textContent = texts.noVideos;
+      note.hidden = false;
+      if (root.dataset.view !== 'empty') say(texts.noVideos, 'warn');
+      return;
+    }
+    const group = state.draft?.log.group ?? state.uploads.at(-1)?.group;
+    const nextGroup = next?.draft?.log.group ?? next?.uploads.at(-1)?.group;
+    const sameReview = !!group && group === nextGroup && (reloadAfterSplit || sameFolder);
+    folderHandle = handle;
+    archived = null;
+    // Names that repeat across subfolders are left out (they cannot be deleted safely, see uniqueDirs).
+    dirs = uniqueDirs(found);
+    place = 'folder';
+    store = target;
+    diskCaptures = disk ?? null;
+    saveWarned = false;
+    if (!keepMemory) {
+      await show(next ?? emptyState(), true, {
+        start: found.length ? start : undefined,
+        attached: found.length > 0 || !!saved,
+        sameReview,
+      });
+    }
+    await loadFiles(found.map((v) => v.file));
+    if (start) {
+      for (const button of reopenButtons) button.hidden = true;
+      paintMore();
+      await browser?.saveFolder(handle).catch(() => {});
     }
   }
 
   async function chooseFolder() {
-    // Mid-upload the page is sending this folder's review, mid-split moving its clips: another folder would take over.
-    if (busy() || loadingFolder) return;
+    if (busy()) return;
+    const start = startReview();
     try {
-      const handle = await pickFolder();
-      if (busy() || loadingFolder) return;
-      void browser?.saveFolder(handle).catch(() => {});
-      $('[data-action="reopen"]').hidden = true;
-      await loadFolder(handle);
-    } catch (e) {
-      if ((e as DOMException).name !== 'AbortError') console.error(e);
+      // The native picker must be invoked inside the original click.
+      const picked = pickFolder();
+      await changeDestination(async () => loadFolder(await picked, start));
+    } catch (error) {
+      if ((error as DOMException).name !== 'AbortError') console.error(error);
     }
   }
 
-  async function reopen() {
-    if (busy() || loadingFolder) return;
-    const handle = await browser?.folder();
-    if (!handle || busy() || loadingFolder) return;
-    if ((await canRead(handle, true)) && !busy() && !loadingFolder) {
-      $('[data-action="reopen"]').hidden = true;
-      await loadFolder(handle);
-    }
+  function reopen() {
+    const start = startReview();
+    return changeDestination(async () => {
+      const handle = await browser?.folder();
+      if (handle && (await canRead(handle, true))) await loadFolder(handle, start);
+    });
   }
 
-  /** On load: the remembered folder if it can be read without asking; otherwise the browser's work and a reopen button. */
-  async function restore() {
-    // The reviewer may have opened clips before IndexedDB answered: that choice stands.
-    if (!browser || place !== 'none') return;
-    const handle = canPickFolder() ? await browser.folder() : undefined;
-    if (handle && (await canRead(handle, false))) return loadFolder(handle);
+  async function loadPickedFiles(files: File[], start: ReviewStart) {
+    if (!files.length) return;
+    // A file chooser opened before startup finished still gets to select the destination.
+    if (restoringFolder) await restoringFolder;
+    await changeDestination(async () => {
+      folderHandle = null;
+      dirs = new Map();
+      archived = null;
+      await useBrowser(start);
+      await loadFiles(files);
+      await browser?.rememberFilePick().catch(() => {});
+    });
+  }
+
+  /** On load: the remembered folder if readable without asking, otherwise the browser's work. */
+  async function restore(s: ReviewStore) {
+    const [handle, lastPickWasFiles] = await Promise.all([
+      canPickFolder() ? s.folder() : undefined,
+      s.lastPickWasFiles(),
+    ]);
+    const readable = handle && !lastPickWasFiles && (await canRead(handle, false));
+    while (destinationLoad) await destinationLoad;
+    if (place !== 'none') return;
+    if (readable) {
+      restoringFolder = changeDestination(() => loadFolder(handle));
+      try {
+        await restoringFolder;
+      } finally {
+        restoringFolder = undefined;
+      }
+      return;
+    }
     await useBrowser();
-    if (!handle) return;
-    const button = $('[data-action="reopen"]');
-    button.textContent = format(texts.reopen, { name: handle.name });
-    button.hidden = false;
+    if (!handle || busy() || folderHandle || archived) return;
+    for (const button of reopenButtons) {
+      button.textContent = format(texts.reopen, { name: handle.name });
+      button.hidden = false;
+    }
+    paintMore();
   }
 
   // --- Split and archive ---
@@ -1513,7 +1724,7 @@ export function init(root: HTMLElement): void {
   async function split() {
     const day = folderHandle;
     const dayStore = store;
-    if (busy() || loadingFolder || !day || !dayStore || place !== 'folder' || archived) return;
+    if (busy() || !day || !(dayStore instanceof FolderStore) || archived) return;
     if (splitWaits()) return say(texts.splitWaitUpload, 'warn');
     const resuming = resumingSplit(state);
     let handle: FileSystemDirectoryHandle | null;
@@ -1531,7 +1742,7 @@ export function init(root: HTMLElement): void {
       if ((e as DOMException).name !== 'AbortError') console.error(e);
       return;
     }
-    if (busy() || loadingFolder || folderHandle !== day || store !== dayStore) return;
+    if (busy() || folderHandle !== day || store !== dayStore) return;
     const archive = handle;
     if (!resuming && !archiveHandle) keepArchive(archive);
     const planned = splitItems();
@@ -1551,7 +1762,7 @@ export function init(root: HTMLElement): void {
         }),
       confirm: texts.splitYes,
     });
-    if (!yes || busy() || loadingFolder || folderHandle !== day || store !== dayStore) return;
+    if (!yes || busy() || folderHandle !== day || store !== dayStore) return;
     if (splitWaits()) return say(texts.splitWaitUpload, 'warn');
     // A capture can finish saving while the confirmation is open.
     const items = splitItems();
@@ -1570,7 +1781,7 @@ export function init(root: HTMLElement): void {
         await browser?.saveSplitArchive(pinned.splitArchive, archive).catch(() => {});
       } catch (e) {
         console.error(e);
-        await loadFolder(day, true);
+        await loadFolder(day, undefined, true);
         return say(texts.saveFailed, 'error', true);
       }
       const result = await runSplit({
@@ -1579,7 +1790,7 @@ export function init(root: HTMLElement): void {
         archive,
         items,
         state,
-        reviewDay: reviewDay(state, dateInput.value),
+        reviewDay: reviewDay(state, firstDay.value),
         // Straight to the folder, not through persist(), which swallows a failed write: the run has to see it.
         save: async (next) => {
           state = next;
@@ -1589,12 +1800,12 @@ export function init(root: HTMLElement): void {
         onProgress: (i, n) => say(format(texts.splitProgress, { i, n }), 'ok', true),
       });
       // Moved clips leave the list; with .analysis/ archived, what is left starts a fresh review.
-      await loadFolder(day, true);
+      await loadFolder(day, undefined, true);
       splitMessage(result, archive);
     } catch (e) {
       console.error(e);
       say(texts.splitArchiveFailed, 'error', true);
-      await loadFolder(day, true).catch((err) => console.error(err));
+      await loadFolder(day, undefined, true).catch((err) => console.error(err));
     } finally {
       splitting = false;
       lock(false);
@@ -1636,8 +1847,8 @@ export function init(root: HTMLElement): void {
   }
 
   /** «Abrir una revisión»: the archive folder (picked the first time, else its permission asked), then its reviews. */
-  async function openArchived() {
-    if (busy() || loadingFolder) return;
+  async function openArchived(opener: HTMLElement) {
+    if (busy() || !archiveModal) return;
     try {
       if (!archiveHandle) keepArchive(await pickArchive());
       else if (!(await canRead(archiveHandle, true))) return say(texts.splitDenied, 'warn');
@@ -1645,7 +1856,10 @@ export function init(root: HTMLElement): void {
       if ((e as DOMException).name !== 'AbortError') console.error(e);
       return;
     }
-    if ((await fillArchived()) && !busy()) archivedDialog.showModal();
+    if ((await fillArchived()) && !busy() && !archivedDialog.open) {
+      archiveOpener = opener;
+      archivedDialog.showModal();
+    }
   }
 
   /** The dialog's rows, newest first; false (and the dialog closed) when the folder cannot be read. */
@@ -1689,13 +1903,12 @@ export function init(root: HTMLElement): void {
   }
 
   /** Opens an archived review: its work stays in its analisis folder, its clips come from wherever the split put them. */
-  async function openArchivedReview(review: ArchivedReview) {
+  function openArchivedReview(review: ArchivedReview) {
     archivedDialog.close();
     const archive = archiveHandle;
     // A folder still loading would take over halfway (its state shown with this review's store, or the reverse).
-    if (busy() || loadingFolder || !archive) return;
-    loadingFolder = true;
-    try {
+    if (!archive) return;
+    return changeDestination(async () => {
       let found: File[];
       let missing: number;
       try {
@@ -1708,25 +1921,27 @@ export function init(root: HTMLElement): void {
       const folder = new FolderStore(review.dir, []);
       // Media that refuses writes: the work goes to the browser, as for a day folder (said with the rest, below).
       const readOnly = !(await folder.writable());
-      if (busy()) return;
+      const fallback = await folderFallback(review.dir, readOnly);
+      const saved = await fallback?.state().catch(() => undefined);
+      const inBrowser = readOnly || !!saved;
       folderHandle = null;
       dirs = new Map();
-      archived = { label: `${review.day}/${review.folder}` };
+      archived = { day: review.day, label: `${review.day}/${review.folder}` };
       place = 'folder';
-      store = readOnly ? browser : folder;
+      store = inBrowser ? fallback : folder;
+      diskCaptures = inBrowser ? folder : null;
       saveWarned = false;
-      await show(structuredClone(review.state), true);
-      dateInput.value = review.day;
+      await show(structuredClone(saved ?? review.state), true, { archiveDay: review.day });
       await loadFiles(found);
       const text = [
         format(texts.archivedOpened, { date: dayMonth(review.day), archive: archive.name }),
         missing === 0 ? '' : missing === 1 ? texts.archivedMissingOne : format(texts.archivedMissing, { n: missing }),
         readOnly ? texts.folderReadOnly : '',
+        // Read-only media and no browser storage either: nothing done here can be kept.
+        store ? '' : texts.saveFailed,
       ];
-      say(text.filter(Boolean).join(' '), readOnly ? 'warn' : 'ok', true);
-    } finally {
-      loadingFolder = false;
-    }
+      say(text.filter(Boolean).join(' '), !store ? 'error' : readOnly ? 'warn' : 'ok', true);
+    });
   }
 
   // --- Immersive: only the picture, the tools and the controls ---
@@ -1900,12 +2115,44 @@ export function init(root: HTMLElement): void {
   });
 
   const recordPop = $('[data-record-pop]');
-  const recordToggle = $('[data-action="toggle-record"]');
+  const recordToggles = root.querySelectorAll<HTMLElement>('[data-action="toggle-record"]');
+  let recordOpener: HTMLElement | undefined;
   const listToggle = $('[data-action="toggle-list"]');
 
   function setRecord(open: boolean) {
     root.dataset.record = open ? 'open' : 'closed';
-    recordToggle.setAttribute('aria-expanded', String(open));
+    for (const toggle of recordToggles) toggle.setAttribute('aria-expanded', String(open));
+  }
+
+  function setSessionOpen(open: boolean) {
+    sessionPop.hidden = !open;
+    sessionChip.setAttribute('aria-expanded', String(open));
+  }
+
+  function setMoreOpen(open: boolean) {
+    morePop.hidden = !open;
+    moreToggle.setAttribute('aria-expanded', String(open));
+  }
+
+  /** Closes Más. A keyboard user gets the focus back on it; after a mouse click nothing keeps it, so Space plays. */
+  function closeMoreAndFocus(byPointer = false) {
+    setMoreOpen(false);
+    if (byPointer) (document.activeElement as HTMLElement | null)?.blur();
+    else moreToggle.focus();
+  }
+
+  /** Whether the shortcuts dialog was opened with the mouse, to decide where the focus goes when it closes. */
+  let keysByPointer = false;
+
+  function paintMore() {
+    keysButton.hidden = !shortcutsAvailable({
+      modal: typeof keysDialog?.showModal === 'function',
+      coarse: coarsePointer.matches,
+      narrow: narrowBar.matches,
+      loaded: root.dataset.hasClips === 'true',
+    });
+    moreToggle.hidden = !morePop.querySelector('button:not([hidden])');
+    if (moreToggle.hidden) setMoreOpen(false);
   }
 
   /** The toggle says whether the clip list is showing (the CSS decides that, so it is read back). */
@@ -1915,6 +2162,7 @@ export function init(root: HTMLElement): void {
 
   /** The clip tags selector, next to its pill. */
   function setTags(open: boolean) {
+    if (open) tagPicker.refresh();
     root.dataset.tags = open ? 'open' : 'closed';
     tagPill.setAttribute('aria-expanded', String(open));
   }
@@ -1940,12 +2188,33 @@ export function init(root: HTMLElement): void {
     'toggle-list': () => {
       root.dataset.list = getComputedStyle(clipsPanel).display === 'none' ? 'open' : 'closed';
     },
-    keys: () => keysDialog?.showModal(),
-    'toggle-record': () => {
+    keys: (_b, e) => {
+      keysByPointer = e.detail > 0;
+      keysDialog?.showModal?.();
+    },
+    'toggle-more': (_b, e) => {
+      const open = morePop.hasAttribute('hidden');
+      if (open) setRecord(false);
+      setMoreOpen(open);
+      if (e.detail === 0) moreToggle.focus();
+    },
+    'toggle-session': () => {
+      if (busy() || !reviewAttached) return;
+      const open = sessionPop.hasAttribute('hidden');
+      setSessionOpen(open);
+      if (open) sessionPop.focus();
+      else sessionChip.focus();
+    },
+    'toggle-record': (button) => {
       const open = root.dataset.record !== 'open';
+      if (open) setMoreOpen(false);
       setRecord(open);
       // The popover is after other buttons in the tab order: the focus goes into it.
-      if (open) focusFirstIn(recordPop);
+      if (open) {
+        recordOpener = button;
+        focusFirstIn(recordPop);
+        if (!recordPop.contains(document.activeElement)) recordPop.focus();
+      }
     },
     pick: () => (canPickFolder() ? void chooseFolder() : filesInput.click()),
     'next-clip': () => nextClip(),
@@ -1989,6 +2258,7 @@ export function init(root: HTMLElement): void {
     },
     zoom: () => zoom.toggle(),
     'toggle-tags': () => {
+      if (busy()) return;
       const open = root.dataset.tags !== 'open';
       setTags(open);
       if (open) {
@@ -2023,15 +2293,16 @@ export function init(root: HTMLElement): void {
     discard: () => void discard(),
     'sign-in': () => void signIn(),
     split: () => void split(),
-    'open-archived': () => void openArchived(),
-    // One in the bar and one in the archived-review dialog.
+    'open-archived': (b) => void openArchived(morePop.contains(b) ? moreToggle : b),
+    // One in Más and one in the archived-review dialog.
     'change-archive': (b) => void changeArchive(!!b.closest('[data-archived]')),
   };
 
   root.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLElement>('[data-action]');
     // The audio panel has buttons named like ours (finish, retry) and handles them itself.
-    if (!b || !root.contains(b) || b.closest('[data-audio]')) return;
+    if (!b || !root.contains(b) || b.closest('[data-audio], [data-footage]')) return;
+    if (morePop.contains(b)) closeMoreAndFocus(e.detail > 0);
     actions[b.dataset.action!]?.(b, e);
     // A clicked button keeps the focus; the space bar would press it again instead of playing.
     if (e.detail > 0) b.blur();
@@ -2056,19 +2327,20 @@ export function init(root: HTMLElement): void {
     })
     .catch((e) => console.warn('Review: could not load the avatars', e));
 
-  // A disabled select takes no taps, so the label says why it is locked.
+  // The disabled date's label still takes a tap and says why it is locked.
   field.addEventListener('click', () => {
-    if (state.draft && !busy()) say(texts.sessionLocked, 'warn');
+    if (firstDay.disabled && !busy()) say(texts.sessionLocked, 'warn');
   });
 
-  filesInput.addEventListener('change', (e) => {
-    const input = e.target as HTMLInputElement;
-    if (busy() || loadingFolder) return;
-    folderHandle = null;
-    dirs = new Map();
-    archived = null;
-    const files = [...(input.files ?? [])];
-    void useBrowser().then(() => loadFiles(files));
+  let fileStart: ReviewStart | undefined;
+  filesInput.addEventListener('click', () => { fileStart = startReview(); });
+  filesInput.addEventListener('cancel', () => { fileStart = undefined; });
+  filesInput.addEventListener('change', () => {
+    const files = [...(filesInput.files ?? [])];
+    const start = fileStart ?? startReview();
+    fileStart = undefined;
+    filesInput.value = '';
+    void loadPickedFiles(files, start);
   });
 
   // Drop video files on the picture.
@@ -2081,15 +2353,35 @@ export function init(root: HTMLElement): void {
   viewer.addEventListener('drop', (e) => {
     e.preventDefault();
     viewer.removeAttribute('data-dragging');
-    const dropped = [...(e.dataTransfer?.files ?? [])];
-    if (busy() || loadingFolder) return;
-    folderHandle = null;
-    dirs = new Map();
-    archived = null;
-    if (dropped.length) void useBrowser().then(() => loadFiles(dropped.filter((f) => isVideo(f.name))));
+    const dropped = [...(e.dataTransfer?.files ?? [])].filter((file) => isVideo(file.name));
+    void loadPickedFiles(dropped, startReview());
   });
 
-  // A tap outside puts away the recording popover and, on a phone, the clip drawer.
+  // A tap that dismisses Más or the recorder must not reach a control or the picture behind it.
+  let dismissedOnPointerDown = false;
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target as Element;
+    const outsideMore = !morePop.hidden && !morePop.contains(target) && !moreToggle.contains(target);
+    const outsideRecord = root.dataset.record === 'open' &&
+      !target.closest('[data-record-pop], [data-action="toggle-record"]');
+    dismissedOnPointerDown = outsideMore || outsideRecord;
+    if (!dismissedOnPointerDown) return;
+    if (outsideMore) {
+      if (morePop.contains(document.activeElement)) closeMoreAndFocus();
+      else setMoreOpen(false);
+    }
+    if (outsideRecord) setRecord(false);
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (!dismissedOnPointerDown || e.detail === 0) return;
+    dismissedOnPointerDown = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+
+  // A tap outside puts away the other popovers and, on a phone, the clip drawer.
   document.addEventListener('pointerdown', (e) => {
     const target = e.target as Element;
     if (playback.closeIfOutside(target)) swallowNextTap();
@@ -2097,8 +2389,8 @@ export function init(root: HTMLElement): void {
       setArrowMenu(false);
       swallowNextTap();
     }
-    if (root.dataset.record === 'open' && !target.closest('[data-record-pop], [data-action="toggle-record"]')) {
-      setRecord(false);
+    if (!sessionPop.hidden && !sessionPop.contains(target) && !sessionChip.contains(target)) {
+      setSessionOpen(false);
       swallowNextTap();
     }
     if (root.dataset.tags === 'open' && !target.closest('.tagger')) {
@@ -2118,6 +2410,16 @@ export function init(root: HTMLElement): void {
     const to = e.relatedTarget as Node | null;
     if (to && !arrowMenu.contains(to) && to !== arrowButton) setArrowMenu(false);
   });
+  sessionPop.addEventListener('focusout', (e) => {
+    const to = e.relatedTarget as Node | null;
+    if (to && !sessionPop.contains(to) && to !== sessionChip) setSessionOpen(false);
+  });
+  function onMoreFocusOut(e: FocusEvent) {
+    const to = e.relatedTarget as Node | null;
+    if (to && !morePop.contains(to) && !moreToggle.contains(to)) setMoreOpen(false);
+  }
+  morePop.addEventListener('focusout', onMoreFocusOut);
+  moreToggle.addEventListener('focusout', onMoreFocusOut);
 
   document.addEventListener('keydown', (e) => {
     // The tour's dialog handles its own keys (Esc is Saltar); none of the editor's shortcuts run under it.
@@ -2131,6 +2433,19 @@ export function init(root: HTMLElement): void {
     if (root.querySelector('dialog[data-confirm][open]')) return;
     if (root.dataset.signedIn === 'false') return;
     const target = e.target as HTMLElement;
+    if (e.key === 'Escape' && !morePop.hidden) {
+      e.preventDefault();
+      closeMoreAndFocus();
+      return;
+    }
+    if (morePop.contains(target) && e.key !== '?') return;
+    if (e.key === 'Escape' && !sessionPop.hidden) {
+      e.preventDefault();
+      setSessionOpen(false);
+      sessionChip.focus();
+      return;
+    }
+    if (target.closest('[data-footage], [data-session-pop], [data-session-chip]')) return;
     // Escape puts away the arrow menu first and gives the focus back to its button.
     if (e.key === 'Escape' && !arrowMenu.hidden) {
       setArrowMenu(false);
@@ -2163,7 +2478,8 @@ export function init(root: HTMLElement): void {
     // Escape puts away the recording popover, then the clip drawer, and gives the focus back to their buttons.
     if (e.key === 'Escape' && root.dataset.record === 'open') {
       setRecord(false);
-      recordToggle.focus();
+      const opener = recordOpener?.getClientRects().length ? recordOpener : recordToggles[0];
+      opener?.focus();
       return;
     }
     if (e.key === 'Escape' && compact.matches && root.dataset.list === 'open' && root.dataset.hasClips === 'true') {
@@ -2185,6 +2501,10 @@ export function init(root: HTMLElement): void {
         e.preventDefault();
         sketch.undo();
       }
+      return;
+    }
+    if (e.key === '?') {
+      if (!e.repeat && tour?.replay()) e.preventDefault();
       return;
     }
     // On a focused button the space bar presses it (a mouse click already blurs it, so focus here means keyboard).
@@ -2243,15 +2563,24 @@ export function init(root: HTMLElement): void {
   // While audio is recorded in the panel, its summary says so, even when folded.
   const uploader = root.querySelector<HTMLElement>('[data-audio]');
   if (uploader) {
+    initAudio(uploader, {
+      reviewIdentity: () => reviewIdentity,
+      read: session.read,
+      onChange(listener) {
+        sessionListeners.add(listener);
+        return () => sessionListeners.delete(listener);
+      },
+    });
     const paintRecording = () => {
       root.dataset.recording = String(uploader.dataset.state === 'recording');
+      paintSession();
     };
     new MutationObserver(paintRecording).observe(uploader, { attributes: true, attributeFilter: ['data-state'] });
   }
 
   addEventListener('beforeunload', (e) => {
     // Leaving stops an upload or a split halfway.
-    if (busy()) e.preventDefault();
+    if (uploading || splitting) e.preventDefault();
   });
 
   new MutationObserver(paintList).observe(root, { attributes: true, attributeFilter: ['data-list', 'data-has-clips'] });
@@ -2264,13 +2593,9 @@ export function init(root: HTMLElement): void {
     keysDialog.addEventListener('click', (e) => {
       if (e.target === keysDialog) keysDialog.close();
     });
-    // Opened from the keyboard, the focus goes back to ⌨. Opened with the mouse it does not, like the bar's other
-    // buttons (see the [data-action] click handler): Space then plays instead of opening the dialog again.
-    let openedWithMouse = false;
-    keysButton?.addEventListener('click', (e) => (openedWithMouse = e.detail > 0));
     keysDialog.addEventListener('close', () => {
-      if (openedWithMouse) (document.activeElement as HTMLElement | null)?.blur();
-      else keysButton?.focus();
+      if (keysByPointer) (document.activeElement as HTMLElement | null)?.blur();
+      else moreToggle.focus();
     });
   }
 
@@ -2284,18 +2609,19 @@ export function init(root: HTMLElement): void {
   archivedDialog.addEventListener('click', (e) => {
     if (e.target === archivedDialog) archivedDialog.close();
   });
+  archivedDialog.addEventListener('close', () => {
+    const to = archiveOpener?.getClientRects().length && !archiveOpener.matches(':disabled') ? archiveOpener : moreToggle;
+    to.focus();
+  });
 
   // --- Startup ---
 
-  dateInput.value = todayIn(timeZone);
-  // A cleared date field goes back to today: the review and the audio need a date for their file names.
-  dateInput.addEventListener('change', () => {
-    if (!dateInput.value) dateInput.value = todayIn(timeZone);
-  });
   if (!canPickFolder()) {
     $('[data-action="pick-folder"]').hidden = true;
     $('[data-pick-files]').hidden = false;
-    for (const el of root.querySelectorAll('[data-pick-label]')) el.textContent = $('[data-action="pick"]').dataset.labelFiles!;
+    for (const button of root.querySelectorAll<HTMLElement>('[data-label-files]')) {
+      button.querySelector('[data-pick-label]')!.textContent = button.dataset.labelFiles!;
+    }
   }
   setView('empty');
   setTags(false);
@@ -2307,9 +2633,12 @@ export function init(root: HTMLElement): void {
   tour = initTour(root, {
     compact,
     landscape,
+    replayTrigger: moreToggle,
     say: (text) => say(text),
     putAway: () => {
+      if (!morePop.hidden) closeMoreAndFocus();
       setRecord(false);
+      setSessionOpen(false);
       setArrowMenu(false);
       setTags(false);
       setOutbox(false);
@@ -2322,17 +2651,22 @@ export function init(root: HTMLElement): void {
       return !!held;
     },
   });
+  coarsePointer.addEventListener('change', paintMore);
+  narrowBar.addEventListener('change', paintMore);
+  paintMore();
   if (account) loadGoogle().catch(() => {});
-  openReviewStore()
-    .then(async (s) => {
-      browser = s;
-      // One picked on this visit before the browser answered stands.
-      archiveHandle ??= (await s.archive().catch(() => undefined)) ?? null;
-      paintSplit();
-      return restore();
-    })
-    .catch((e) => {
-      console.error(e);
-      browser = null;
-    });
+  const browserReady = openReviewStore().then((s) => {
+    browser = s;
+    return s;
+  }).catch((error) => {
+    console.error(error);
+    return null;
+  });
+  void browserReady.then(async (s) => {
+    if (!s) return;
+    const previousArchive = await s.archive().catch(() => undefined);
+    archiveHandle ??= previousArchive ?? null;
+    paintSplit();
+    await restore(s);
+  }).catch((error) => console.error(error));
 }

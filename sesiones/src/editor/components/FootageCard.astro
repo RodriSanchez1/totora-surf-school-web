@@ -1,8 +1,7 @@
 ---
 /**
  * One surf session of the footage form: day, time of day, spot and who was in the water.
- * Used only inside AudioUploader (it shows up in /design/ through it).
- * The client logic that reads it is in src/editor/lib/audio/page.ts.
+ * Rendered by SessionForm. Its client logic is in src/editor/lib/session-form.ts.
  */
 import { OTHER_SPOT, TIMES_OF_DAY, type TimeOfDay } from '../lib/footage';
 import { t, type Lang } from '../i18n';
@@ -14,17 +13,21 @@ interface Props {
   spots: string[];
   surfers: SeedStudent[];
   time: TimeOfDay;
+  date?: string;
   removable?: boolean;
+  reviewDate?: boolean;
 }
 
-const { lang, spots, surfers, time, removable } = Astro.props;
+const { lang, spots, surfers, time, date, removable, reviewDate } = Astro.props;
 ---
 
 <div class="footage-card" data-footage-card>
   <div class="row">
-    <label class="field">
+    <label class="field" data-field={reviewDate ? '' : undefined}>
       {t(lang, 'footage.date')}
-      <input type="date" data-footage-date required />
+      <input type="date" data-footage-date value={date} required />
+      {reviewDate && <span class="lock" data-lock-icon aria-hidden="true" hidden>🔒</span>}
+      {reviewDate && <span class="visually-hidden" data-lock-why aria-hidden="true"></span>}
     </label>
     <label class="field">
       {t(lang, 'footage.time')}
@@ -61,6 +64,7 @@ const { lang, spots, surfers, time, removable } = Astro.props;
   </label>
   <div class="field">
     <span>{t(lang, 'footage.surfers')}</span>
+    <span class="help">{t(lang, 'footage.surfersHelp')}</span>
     <StudentPicker lang={lang} students={surfers} avatarFiles={surfers.map((s) => s.id)} />
   </div>
   {
@@ -102,9 +106,35 @@ const { lang, spots, surfers, time, removable } = Astro.props;
     border-radius: var(--radius);
     background: var(--c-white);
   }
+  .field[data-locked] {
+    position: relative;
+    cursor: not-allowed;
+  }
+  [data-locked] input {
+    color: var(--c-ink);
+    background: var(--c-paper);
+    opacity: 1;
+    pointer-events: none;
+    appearance: none;
+    padding-inline-end: 30px;
+  }
+  [data-locked] input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+  .lock {
+    position: absolute;
+    inset-inline-end: var(--s-2);
+    bottom: var(--s-2);
+    pointer-events: none;
+  }
   .remove {
     justify-self: start;
     padding: var(--s-2) var(--s-3);
+    color: var(--c-danger);
     font-size: 13px;
+  }
+  .help {
+    color: var(--c-muted);
+    font: 14px var(--font-body);
   }
 </style>

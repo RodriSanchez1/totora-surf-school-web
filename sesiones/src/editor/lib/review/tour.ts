@@ -27,46 +27,21 @@ export interface Step {
   next?: UiKey;
   /** The skip button's text, when it is not Saltar. */
   skip?: UiKey;
-  /** The main button also presses the target, e.g. to open the folder picker. */
-  act?: boolean;
-  /** Left out while an analysis in progress locks the session. */
-  needsUnlocked?: boolean;
+  /** Button inside the spotlight that the main button presses. */
+  action?: string;
 }
 
 export const STEPS: Step[] = [
   { id: 'welcome', flag: 'intro', targets: [], title: 'tour.welcome.title', body: 'tour.welcome.body', next: 'tour.start' },
   {
-    id: 'day',
+    id: 'start',
     flag: 'intro',
-    targets: ['[data-field]'],
+    targets: ['[data-review-start]'],
     side: 'below',
-    title: 'tour.day.title',
-    body: 'tour.day.body',
-    needsUnlocked: true,
-  },
-  {
-    id: 'record',
-    flag: 'intro',
-    targets: ['[data-action="toggle-record"]'],
-    side: 'below',
-    title: 'tour.record.title',
-    body: 'tour.record.body',
-  },
-  {
-    id: 'folder',
-    flag: 'intro',
-    targets: [
-      '[data-action="reopen"]',
-      '[data-state="empty"] .card',
-      '.bar > [data-action="pick-folder"]',
-      '.bar > [data-pick-files]',
-    ],
-    side: 'below',
-    title: 'tour.folder.title',
-    body: 'tour.folder.body',
-    note: 'tour.folder.note',
+    title: 'tour.start.title',
+    body: 'tour.start.body',
     skip: 'tour.later',
-    act: true,
+    action: '[data-action="pick"]',
   },
   {
     id: 'clips',
@@ -145,19 +120,9 @@ export function locate(step: Step, compact: boolean, probe: Probe): Located | nu
   return null;
 }
 
-export interface Screen {
-  compact: boolean;
-  sessionLocked: boolean;
-}
-
-/** Whether a step can be shown now: its target is on screen and nothing rules it out. */
-export function available(step: Step, screen: Screen, probe: Probe): boolean {
-  return !(step.needsUnlocked && screen.sessionLocked) && locate(step, screen.compact, probe) !== null;
-}
-
 /** The steps of a part that can be shown now. The count "Paso X de Y" is taken from these. */
-export function stepsToShow(flag: Flag, screen: Screen, probe: Probe): Step[] {
-  return STEPS.filter((s) => s.flag === flag && available(s, screen, probe));
+export function stepsToShow(flag: Flag, compact: boolean, probe: Probe): Step[] {
+  return STEPS.filter((s) => s.flag === flag && locate(s, compact, probe) !== null);
 }
 
 // --- When ---

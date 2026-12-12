@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { newLog, type ReviewEvent } from '../lib/review/log';
+import type { Footage } from '../lib/footage';
+import { newLog, toJson, type ReviewEvent } from '../lib/review/log';
 import { filterStudents, finalLog, hasTags, matches, outbox, pendingCount } from '../lib/review/outbox';
 import { afterUpload, emptyState, setTags, type FolderState } from '../lib/review/state';
 
@@ -100,8 +101,21 @@ describe('pendingCount', () => {
 });
 
 describe('finalLog', () => {
+  it('includes the session cards in the upload JSON', () => {
+    const footage: Footage[] = [
+      { date: log.talkDate, time: 'morning', surfers: ['juan'] },
+      { date: log.talkDate, time: 'afternoon', spot: 'North', surfers: ['rodo'] },
+    ];
+    const draft = state.draft!;
+    const out = finalLog({ ...state, draft: { ...draft, log: { ...draft.log, footage } } });
+
+    expect(out.footage).toEqual(footage);
+    expect(JSON.parse(toJson(out)).footage).toEqual(footage);
+  });
+
   it('adds the tags of each tagged clip and gives each capture its clip surfers', () => {
     const out = finalLog(state);
+    expect(out).not.toHaveProperty('footage');
     expect(out.clips).toEqual(state.clips);
     expect(Object.keys(out.clips!)).toEqual(['a.mp4', 'b.mp4', 'c.mp4', 'd.mp4']);
     const surfers = out.events.flatMap((e) => (e.type === 'capture' ? [e.surfers] : []));

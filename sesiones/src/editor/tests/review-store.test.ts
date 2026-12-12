@@ -1,7 +1,8 @@
 import { IDBFactory as FakeIDBFactory } from 'fake-indexeddb';
 import { describe, expect, it } from 'vitest';
+import type { Footage } from '../lib/footage';
 import { newLog } from '../lib/review/log';
-import { emptyState, setTags } from '../lib/review/state';
+import { emptyState, setTags, type Draft } from '../lib/review/state';
 import { openReviewStore } from '../lib/review/store';
 
 const fresh = () => new FakeIDBFactory() as unknown as IDBFactory;
@@ -25,6 +26,36 @@ async function putRaw(idb: IDBFactory, key: string, value: unknown) {
 }
 
 describe('review store', () => {
+  it('keeps each read-only directory separate from same-named directories and picked files', async () => {
+    const idb = fresh();
+    const browser = await openReviewStore(idb);
+    class Directory {
+      name = 'camera';
+      constructor(readonly path: string) {}
+      async isSameEntry(saved: Directory) {
+        return saved.path === this.path;
+      }
+    }
+    const dir = (path: string) => new Directory(path) as unknown as FileSystemDirectoryHandle;
+    const [a, b] = await Promise.all([browser.forFolder(dir('/a')), browser.forFolder(dir('/b'))]);
+    const stateA = setTags(emptyState(), 'same.mp4', { surfers: ['juan'], kinds: [] });
+    const stateB = setTags(emptyState(), 'same.mp4', { surfers: ['rodo'], kinds: [] });
+    await a.saveState(stateA);
+    await b.saveState(stateB);
+    await a.saveCapture('same.jpg', new Blob(['a']));
+    await b.saveCapture('same.jpg', new Blob(['b']));
+    expect(await browser.state()).toBeUndefined();
+    expect(await browser.capture('same.jpg')).toBeUndefined();
+
+    const again = await openReviewStore(idb);
+    const reopenedA = await again.forFolder(dir('/a'));
+    const reopenedB = await again.forFolder(dir('/b'));
+    expect(await reopenedA.state()).toEqual(stateA);
+    expect(await reopenedB.state()).toEqual(stateB);
+    expect(await (await reopenedA.capture('same.jpg'))?.text()).toBe('a');
+    expect(await (await reopenedB.capture('same.jpg'))?.text()).toBe('b');
+  });
+
   it('keeps the state and the captures until cleared', async () => {
     const idb = fresh();
     const store = await openReviewStore(idb);
@@ -44,6 +75,30 @@ describe('review store', () => {
     await again.clear();
     expect(await again.state()).toBeUndefined();
     expect(await again.capture('b.jpg')).toBeUndefined();
+  });
+
+  it.each(['with cards', 'without cards'])('reopens a saved draft %s', async (variant) => {
+    const idb = fresh();
+    const store = await openReviewStore(idb);
+    const footage: Footage[] = [
+      { date: log.talkDate, time: 'morning', surfers: ['juan'] },
+      { date: log.talkDate, time: 'afternoon', spot: 'North', surfers: [] },
+    ];
+    const file = `${log.group}_cap-1.jpg`;
+    const draft: Draft = {
+      log: {
+        ...log,
+        events: [{ type: 'capture', at: log.startedAt, clip: 'a.mp4', t: 1, id: '183012-1', file, surfers: ['juan'] }],
+        ...(variant === 'with cards' ? { footage } : {}),
+      },
+      sessions: { [`${log.group}.review.json`]: 'https://upload' },
+      uploaded: [file],
+    };
+    const state = { ...emptyState(), draft };
+    await store.saveState(state);
+
+    const reopened = await openReviewStore(idb);
+    expect(await reopened.state()).toStrictEqual(state);
   });
 
   it('reads an old draft as a state and drops it once a state is saved', async () => {
@@ -78,6 +133,20 @@ describe('review store', () => {
     await store.saveFolder({ name: 'clips' } as unknown as FileSystemDirectoryHandle);
     await store.clear();
     expect(await store.folder()).toEqual({ name: 'clips' });
+  });
+
+  it('remembers the last picker without losing the folder used by Reopen', async () => {
+    const idb = fresh();
+    const folder = { name: 'clips' } as FileSystemDirectoryHandle;
+    const store = await openReviewStore(idb);
+    await store.saveFolder(folder);
+    await store.rememberFilePick();
+
+    const reopened = await openReviewStore(idb);
+    expect(await reopened.lastPickWasFiles()).toBe(true);
+    expect(await reopened.folder()).toEqual(folder);
+    await reopened.saveFolder(folder);
+    expect(await store.lastPickWasFiles()).toBe(false);
   });
 });
 

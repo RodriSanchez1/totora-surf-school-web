@@ -1,12 +1,14 @@
 /**
  * The review log: what the reviewer showed in the editor and when, by the device clock.
  * Shared by the review page, scripts/session-auto.mjs, scripts/review-timeline.mjs and scripts/import-session.mjs.
- * It imports nothing so Node can run it as is.
+ * Node can run it directly.
  *
  * Files in Drive (and in sessions/<date>/ once downloaded), with <group> = '<talk date>_<HHmmss>':
  *   <group>.review.json      the log
  *   <group>_cap-<n>.jpg      capture n, the paused frame with the reviewer's drawing on top
  */
+
+import { parseFootage, type Footage } from '../footage.ts';
 
 interface Base {
   /** Device clock, ISO 8601 with ms (UTC). Lines the log up with the audio, even from another device. */
@@ -60,6 +62,8 @@ export interface ReviewLog {
   events: ReviewEvent[];
   /** Tags of each clip when the review was uploaded, by clip file name. Clips with no tags are left out. Missing in older logs. */
   clips?: Record<string, ClipTags>;
+  /** Surf sessions covered by the review. Missing in older logs. */
+  footage?: Footage[];
 }
 
 const GROUP = /^(\d{4}-\d{2}-\d{2})_(\d{6})$/;
@@ -154,7 +158,7 @@ export function parseLog(text: string): ReviewLog | null {
     return null;
   }
   if (!data || typeof data !== 'object') return null;
-  const { version, talkDate, group, startedAt, events } = data as Record<string, unknown>;
+  const { version, talkDate, group, startedAt, events, clips, footage } = data as Record<string, unknown>;
   if (version !== 1 || typeof talkDate !== 'string' || typeof group !== 'string' || !GROUP.test(group)) return null;
   if (typeof startedAt !== 'string' || !Array.isArray(events)) return null;
   const types = new Set(['open', 'play', 'pause', 'seek', 'rate', 'capture']);
@@ -162,8 +166,13 @@ export function parseLog(text: string): ReviewLog | null {
     (e): e is ReviewEvent =>
       !!e && typeof e === 'object' && types.has(e.type) && typeof e.at === 'string' && typeof e.clip === 'string',
   );
-  const clips = parseClips((data as Record<string, unknown>).clips);
-  return { version: 1, talkDate, group, startedAt, events: valid, ...(clips ? { clips } : {}) };
+  const tags = parseClips(clips);
+  const cards = parseFootage(footage);
+  return {
+    version: 1, talkDate, group, startedAt, events: valid,
+    ...(tags ? { clips: tags } : {}),
+    ...(cards ? { footage: cards } : {}),
+  };
 }
 
 export function toJson(log: ReviewLog): string {

@@ -1,0 +1,9 @@
+{
+  "spots": ["Playa A", "Playa B"],
+  "students": [
+    { "id": "demo-ana", "name": "Ana", "color": "sky" },
+    { "id": "demo-leo", "name": "Leo", "color": "green" },
+    { "id": "demo-mara", "name": "Mara", "color": "pink" }
+  ],
+  "folder": "Videos"
+}
