@@ -66,19 +66,6 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 
 ### landing
 
-#### landing-checks · Type and translation checks for the landing in CI
-- stage: pr-open
-- turn: day
-- pr: #25
-- handoff: progress/tasks/env-guardrails.md
-- question: Owner: review and merge PR #25 (merging deploys; the page text is unchanged, 6 alt texts fixed).
-- issue: #22
-- spec: issue #22 (design in the body)
-- base: feat/landing-checks
-- branch: feat/landing-checks
-- plan: docs/superpowers/plans/2026-12-11-landing-checks.md
-- worktree: .claude/worktrees/landing-checks
-
 #### landing-12 · Restyle the landing with the Marejada theme
 - stage: brainstorm
 - turn: day
@@ -160,3 +147,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-12 02:37 · editor-simple · night: Completed and checked off the Más disclosure unit for the host commit. The day-folder control stays in the toolbar, and the tour hint points to Más. All 426 tests, Astro check, the build, DOM interaction checks, and independent Codex review passed. Chromium launch was blocked and automatic approval review rejected escalation, so native picker checks and 390 px and 1280 px screenshots remain pending. The overall stage remains planned, with the tour redesign and ? shortcut in the next unit.
 - 2026-12-12 03:04 · editor-simple · night: Completed and checked off the Task 4 tour unit for the host commit. “Empezá acá” highlights the start card, and Más and ? share replay with focus returning to Más when needed. Astro check, all 425 tests, the build, DOM smoke checks, and independent Codex review ran successfully. Chromium launch was blocked and automatic approval rejected escalation, so native chooser verification and screenshots remain pending. The overall stage remains planned.
 - 2026-12-12 10:57 · editor-11 · owner: clip is in C:\Users\rodri\Videos\totora; Venegas has an old PC, model unknown. Probed: HEVC 8-bit 4K30 ~90 Mbps, so an old PC likely can't play it in Chrome. Asked for the drone model
+- 2026-12-12 10:59 · landing-checks · owner merged PR #25 (f188a99); done, handoff env-guardrails removed
