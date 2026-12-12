@@ -71,6 +71,19 @@ export function emptyState(): FolderState {
   return { version: 1, clips: {}, draft: null, uploads: [] };
 }
 
+/** Selects editable session cards. The fallback starts with the caller's default or first setup card. */
+export function formForReview(state: FolderState, fallback: Footage[]) {
+  const record = state.draft ? state.draft.log : state.uploads.at(-1);
+  if (record?.footage?.length) {
+    return { cards: structuredClone(record.footage), incomplete: false };
+  }
+  if (record) {
+    const first = { ...fallback[0], date: record.talkDate, spot: undefined, surfers: [] };
+    return { cards: [first], incomplete: Boolean(state.draft) };
+  }
+  return { cards: structuredClone(fallback), incomplete: false };
+}
+
 export function hasTags(tags: ClipTags): boolean {
   return tags.surfers.length > 0 || tags.kinds.length > 0;
 }

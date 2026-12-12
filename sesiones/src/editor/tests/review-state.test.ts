@@ -8,6 +8,7 @@ import {
   draftCaptures,
   emptyState,
   forgetClips,
+  formForReview,
   fromDraft,
   hasTags,
   hasWork,
@@ -118,6 +119,68 @@ describe('afterUpload', () => {
 
   it('changes nothing without a review in progress', () => {
     expect(afterUpload(emptyState(), '2026-10-27T22:00:00.000Z')).toEqual(emptyState());
+  });
+});
+
+describe('formForReview', () => {
+  const defaults: Footage[] = [{ date: '2026-10-28', time: 'afternoon', surfers: [] }];
+  const setupCards: Footage[] = [
+    { date: '2026-10-26', time: 'morning', spot: 'North', surfers: ['rodo'] },
+    ...defaults,
+  ];
+  const draftCards: Footage[] = [
+    { date: log.talkDate, time: 'morning', surfers: ['juan'] },
+    { date: log.talkDate, time: 'afternoon', spot: 'North', surfers: ['rodo'] },
+  ];
+  const uploadCards: Footage[] = [{ date: '2026-10-25', time: 'morning', spot: 'South', surfers: ['ciro'] }];
+  const upload = {
+    group: '2026-10-25_180000', talkDate: uploadCards[0].date, at: '2026-10-25T22:00:00.000Z', captures: [], clips: {},
+  };
+  const savedUpload = { ...upload, footage: uploadCards };
+  const legacyDraft = { log, sessions: {}, uploaded: [] };
+  const savedDraft = { ...legacyDraft, log: { ...log, footage: draftCards } };
+
+  it.each<{
+    name: string;
+    state: FolderState;
+    fallback: Footage[];
+    cards: Footage[];
+    incomplete: boolean;
+  }>([
+    { name: 'setup defaults before videos are open', state: emptyState(), fallback: defaults, cards: defaults, incomplete: false },
+    { name: 'edited setup cards on explicit start', state: emptyState(), fallback: setupCards, cards: setupCards, incomplete: false },
+    {
+      name: 'saved draft ahead of an upload',
+      state: { ...emptyState(), draft: savedDraft, uploads: [savedUpload] },
+      fallback: defaults, cards: draftCards, incomplete: false,
+    },
+    {
+      name: 'legacy draft with defaults ahead of an upload with footage',
+      state: { ...emptyState(), draft: legacyDraft, uploads: [savedUpload] },
+      fallback: setupCards,
+      cards: [{ date: log.talkDate, time: 'morning', spot: undefined, surfers: [] }], incomplete: true,
+    },
+    {
+      name: 'latest upload with footage',
+      state: { ...emptyState(), uploads: [{ ...upload, footage: draftCards }, savedUpload] },
+      fallback: defaults, cards: uploadCards, incomplete: false,
+    },
+    {
+      name: 'legacy archive with its date and defaults',
+      state: { ...emptyState(), uploads: [savedUpload, { ...upload, talkDate: '2026-10-26' }] },
+      fallback: defaults,
+      cards: [{ date: '2026-10-26', time: 'afternoon', spot: undefined, surfers: [] }], incomplete: false,
+    },
+  ])('returns $name', ({ state, fallback, cards, incomplete }) => {
+    const originalState = structuredClone(state);
+    const originalFallback = structuredClone(fallback);
+    const form = formForReview(state, fallback);
+
+    expect(form).toStrictEqual({ cards, incomplete });
+    form.cards[0].surfers.push('another-surfer');
+    form.cards.pop();
+    expect(state).toStrictEqual(originalState);
+    expect(fallback).toStrictEqual(originalFallback);
   });
 });
 
