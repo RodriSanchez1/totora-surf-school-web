@@ -1,5 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { placeMenu } from '../lib/review/menu';
+import { archiveActions, placeMenu, shortcutsAvailable } from '../lib/review/menu';
+import { initTour, type TourHooks } from '../lib/review/tour-page';
+
+describe('Más disclosure actions', () => {
+  it.each([
+    [false, false, false, false],
+    [false, true, false, false],
+    [true, false, true, false],
+    [true, true, true, true],
+  ])('uses folder picker support (%s) and remembered archive (%s)', (picker, archive, open, change) => {
+    expect(archiveActions(picker, archive, false, true)).toEqual({ open, change, disabled: false });
+    expect(archiveActions(picker, archive, true, true)).toEqual({ open, change, disabled: true });
+  });
+
+  it('hides archive lookup without modal support and keeps the native archive folder picker', () => {
+    expect(archiveActions(true, true, false, false)).toEqual({ open: false, change: true, disabled: false });
+  });
+
+  it.each([
+    { modal: true, coarse: false, narrow: false, loaded: true, visible: true },
+    { modal: true, coarse: false, narrow: true, loaded: false, visible: true },
+    { modal: true, coarse: false, narrow: true, loaded: true, visible: false },
+    { modal: true, coarse: true, narrow: false, loaded: false, visible: false },
+    { modal: false, coarse: false, narrow: false, loaded: false, visible: false },
+  ])('shows shortcuts only when usable ($modal, $coarse, $narrow, $loaded)', (screen) => {
+    expect(shortcutsAvailable(screen)).toBe(screen.visible);
+  });
+
+  it('hides tour replay when the dialog cannot open modally', () => {
+    const replay = { hidden: false };
+    const root = { querySelector: () => ({}), querySelectorAll: () => [replay] } as unknown as HTMLElement;
+    const tour = initTour(root, {} as TourHooks);
+    expect(replay.hidden).toBe(true);
+    expect(tour.isOpen()).toBe(false);
+  });
+});
 
 const menu = { width: 180, height: 100 };
 const laptop = { left: 0, top: 0, width: 1280, height: 800 };

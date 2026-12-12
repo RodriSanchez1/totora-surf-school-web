@@ -262,7 +262,7 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
     [returnTo, ...replays, last].find(shown)?.focus();
     if (maybeStart()) return;
     const held = hooks.closed();
-    if (mark && was !== 'upload' && !held && replays.some(shown)) hooks.say(texts['tour.replayHint']);
+    if (mark && was !== 'upload' && !held && replays.some((button) => !button.hidden)) hooks.say(texts['tour.replayHint']);
   }
 
   next.addEventListener('click', () => {

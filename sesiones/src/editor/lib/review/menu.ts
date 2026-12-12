@@ -1,4 +1,15 @@
-/** Where a small menu opens next to the rail button that opened it. Pure, so it is tested without a page. */
+export function archiveActions(picker: boolean, rememberedArchive: boolean, busy: boolean, modal: boolean) {
+  return { open: picker && modal, change: picker && rememberedArchive, disabled: busy };
+}
+
+export function shortcutsAvailable({ modal, coarse, narrow, loaded }: {
+  modal: boolean;
+  coarse: boolean;
+  narrow: boolean;
+  loaded: boolean;
+}) {
+  return modal && !coarse && !(narrow && loaded);
+}
 
 export interface Box {
   left: number;

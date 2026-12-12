@@ -17,7 +17,7 @@ import { initMotion } from './motion-page';
 import { initReverse } from './reverse-page';
 import { initPlayback } from './playback-page';
 import { cursorFor, ICONS } from './icons';
-import { placeMenu } from './menu';
+import { archiveActions, placeMenu, shortcutsAvailable } from './menu';
 import { askWrite, canPickFolder, canRead, isVideo, pickFolder, removeVideos, uniqueDirs, videosIn } from './folder';
 import { FolderStore } from './folder-store';
 import { apart, pickArchive } from './archive-fs';
@@ -266,9 +266,12 @@ export function init(root: HTMLElement): void {
   const locked = () => [...root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('[data-lock]')];
   const interactive = [...root.querySelectorAll<HTMLElement>('.rail, .transport, .tagger')];
   const clipsPanel = $('[data-clip-list]').closest<HTMLElement>('.clips')!;
-  /** The keyboard shortcuts: a modal dialog from the ⌨ button (not on /design/'s demo, which has no script). */
+  const moreToggle = $('[data-action="toggle-more"]');
+  const morePop = $('[data-more-pop]');
   const keysDialog = root.querySelector<HTMLDialogElement>('[data-keys]');
-  const keysButton = root.querySelector<HTMLElement>('[data-action="keys"]');
+  const keysButton = $<HTMLButtonElement>('[data-action="keys"]');
+  const coarsePointer = matchMedia('(pointer: coarse)');
+  const narrowBar = matchMedia('(max-width: 479px)');
   /** The question before deleting (ConfirmDialog.astro). The recorder panel inside has its own. */
   const confirmDialog = confirmIn(root);
   const filesInput = $<HTMLInputElement>('[data-files]');
@@ -281,12 +284,14 @@ export function init(root: HTMLElement): void {
   const openArchivedButtons = root.querySelectorAll<HTMLButtonElement>('[data-action="open-archived"]');
   const reopenButtons = root.querySelectorAll<HTMLButtonElement>('[data-action="reopen"]');
   const splitButton = $<HTMLButtonElement>('[data-action="split"]');
-  const changeArchiveButton = $<HTMLButtonElement>('.bar-archive[data-action="change-archive"]');
+  const changeArchiveButton = morePop.querySelector<HTMLButtonElement>('[data-action="change-archive"]')!;
   const splitWhy = $('[data-split-why]');
   const splitNote = $('[data-split-note]');
   const archivedDialog = $<HTMLDialogElement>('dialog[data-archived]');
+  const archiveModal = typeof archivedDialog.showModal === 'function';
   const archivedList = $('[data-archived-list]');
   const archivedEmpty = $('[data-archived-empty]');
+  let archiveOpener: HTMLElement | undefined;
 
   /** The browser's store: the last folder, and the work when the clips come without a folder to write to. */
   let browser: ReviewStore | null = null;
@@ -580,8 +585,13 @@ export function init(root: HTMLElement): void {
   /** The archive buttons (only where a folder can be picked) and the note on a clip that was already split. */
   function paintSplit() {
     const can = canPickFolder();
-    for (const button of openArchivedButtons) button.hidden = !can;
-    changeArchiveButton.hidden = !(can && archiveHandle);
+    const archive = archiveActions(can, !!archiveHandle, busy(), archiveModal);
+    for (const button of openArchivedButtons) {
+      button.hidden = !archive.open;
+      button.disabled = archive.disabled;
+    }
+    changeArchiveButton.hidden = !archive.change;
+    changeArchiveButton.disabled = archive.disabled;
     splitButton.hidden = !(can && store instanceof FolderStore && folderHandle && !archived && hasSplitWork(splitItems()));
     const waits = splitWaits();
     const why = waits ? texts.splitWaitUpload : '';
@@ -590,6 +600,7 @@ export function init(root: HTMLElement): void {
     splitButton.title = why || texts.split;
     splitWhy.textContent = why;
     paintSplitNote();
+    paintMore();
   }
 
   function paintSplitNote() {
@@ -714,9 +725,9 @@ export function init(root: HTMLElement): void {
     thumbUrls = [];
     clips = [];
     current = null;
+    root.dataset.hasClips = files.length ? 'true' : 'false';
     paintSplit();
     list.replaceChildren();
-    root.dataset.hasClips = files.length ? 'true' : 'false';
     const note = $('[data-empty-note]');
     note.hidden = !!files.length;
     note.textContent = texts.noVideos;
@@ -1292,6 +1303,7 @@ export function init(root: HTMLElement): void {
     if (!current && clips.length) void open(clips[0], false);
     if (!clips.length) {
       root.dataset.hasClips = 'false';
+      paintMore();
       setView('empty');
     }
     return { removed, failed };
@@ -1611,6 +1623,7 @@ export function init(root: HTMLElement): void {
     await loadFiles(found.map((v) => v.file));
     if (start) {
       for (const button of reopenButtons) button.hidden = true;
+      paintMore();
       await browser?.saveFolder(handle).catch(() => {});
     }
   }
@@ -1673,6 +1686,7 @@ export function init(root: HTMLElement): void {
       button.textContent = format(texts.reopen, { name: handle.name });
       button.hidden = false;
     }
+    paintMore();
   }
 
   // --- Split and archive ---
@@ -1828,8 +1842,8 @@ export function init(root: HTMLElement): void {
   }
 
   /** «Abrir una revisión»: the archive folder (picked the first time, else its permission asked), then its reviews. */
-  async function openArchived() {
-    if (busy()) return;
+  async function openArchived(opener: HTMLElement) {
+    if (busy() || !archiveModal) return;
     try {
       if (!archiveHandle) keepArchive(await pickArchive());
       else if (!(await canRead(archiveHandle, true))) return say(texts.splitDenied, 'warn');
@@ -1837,7 +1851,10 @@ export function init(root: HTMLElement): void {
       if ((e as DOMException).name !== 'AbortError') console.error(e);
       return;
     }
-    if ((await fillArchived()) && !busy()) archivedDialog.showModal();
+    if ((await fillArchived()) && !busy() && !archivedDialog.open) {
+      archiveOpener = opener;
+      archivedDialog.showModal();
+    }
   }
 
   /** The dialog's rows, newest first; false (and the dialog closed) when the folder cannot be read. */
@@ -2105,6 +2122,27 @@ export function init(root: HTMLElement): void {
     sessionChip.setAttribute('aria-expanded', String(open));
   }
 
+  function setMoreOpen(open: boolean) {
+    morePop.hidden = !open;
+    moreToggle.setAttribute('aria-expanded', String(open));
+  }
+
+  function closeMoreAndFocus() {
+    setMoreOpen(false);
+    moreToggle.focus();
+  }
+
+  function paintMore() {
+    keysButton.hidden = !shortcutsAvailable({
+      modal: typeof keysDialog?.showModal === 'function',
+      coarse: coarsePointer.matches,
+      narrow: narrowBar.matches,
+      loaded: root.dataset.hasClips === 'true',
+    });
+    moreToggle.hidden = !morePop.querySelector('button:not([hidden])');
+    if (moreToggle.hidden) setMoreOpen(false);
+  }
+
   /** The toggle says whether the clip list is showing (the CSS decides that, so it is read back). */
   function paintList() {
     listToggle.setAttribute('aria-expanded', String(getComputedStyle(clipsPanel).display !== 'none'));
@@ -2138,7 +2176,13 @@ export function init(root: HTMLElement): void {
     'toggle-list': () => {
       root.dataset.list = getComputedStyle(clipsPanel).display === 'none' ? 'open' : 'closed';
     },
-    keys: () => keysDialog?.showModal(),
+    keys: () => keysDialog?.showModal?.(),
+    'toggle-more': () => {
+      const open = morePop.hasAttribute('hidden');
+      if (open) setRecord(false);
+      setMoreOpen(open);
+      moreToggle.focus();
+    },
     'toggle-session': () => {
       if (busy() || !reviewAttached) return;
       const open = sessionPop.hasAttribute('hidden');
@@ -2148,6 +2192,7 @@ export function init(root: HTMLElement): void {
     },
     'toggle-record': (button) => {
       const open = root.dataset.record !== 'open';
+      if (open) setMoreOpen(false);
       setRecord(open);
       // The popover is after other buttons in the tab order: the focus goes into it.
       if (open) {
@@ -2233,8 +2278,8 @@ export function init(root: HTMLElement): void {
     discard: () => void discard(),
     'sign-in': () => void signIn(),
     split: () => void split(),
-    'open-archived': () => void openArchived(),
-    // One in the bar and one in the archived-review dialog.
+    'open-archived': (b) => void openArchived(morePop.contains(b) ? moreToggle : b),
+    // One in Más and one in the archived-review dialog.
     'change-archive': (b) => void changeArchive(!!b.closest('[data-archived]')),
   };
 
@@ -2242,9 +2287,10 @@ export function init(root: HTMLElement): void {
     const b = (e.target as Element).closest<HTMLElement>('[data-action]');
     // The audio panel has buttons named like ours (finish, retry) and handles them itself.
     if (!b || !root.contains(b) || b.closest('[data-audio], [data-footage]')) return;
+    if (morePop.contains(b)) closeMoreAndFocus();
     actions[b.dataset.action!]?.(b, e);
     // A clicked button keeps the focus; the space bar would press it again instead of playing.
-    if (e.detail > 0 && b !== sessionChip) b.blur();
+    if (e.detail > 0 && b !== sessionChip && b !== moreToggle) b.blur();
   });
 
   for (const c of kindChips()) c.addEventListener('change', tagClip);
@@ -2296,16 +2342,36 @@ export function init(root: HTMLElement): void {
     void loadPickedFiles(dropped, startReview());
   });
 
-  // A tap outside puts away popovers and, on a phone, the clip drawer.
+  // A tap that dismisses Más or the recorder must not reach a control or the picture behind it.
+  let dismissedOnPointerDown = false;
+  document.addEventListener('pointerdown', (e) => {
+    const target = e.target as Element;
+    const outsideMore = !morePop.hidden && !morePop.contains(target) && !moreToggle.contains(target);
+    const outsideRecord = root.dataset.record === 'open' &&
+      !target.closest('[data-record-pop], [data-action="toggle-record"]');
+    dismissedOnPointerDown = outsideMore || outsideRecord;
+    if (!dismissedOnPointerDown) return;
+    if (outsideMore) {
+      if (morePop.contains(document.activeElement)) closeMoreAndFocus();
+      else setMoreOpen(false);
+    }
+    if (outsideRecord) setRecord(false);
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+  document.addEventListener('click', (e) => {
+    if (!dismissedOnPointerDown || e.detail === 0) return;
+    dismissedOnPointerDown = false;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
+
+  // A tap outside puts away the other popovers and, on a phone, the clip drawer.
   document.addEventListener('pointerdown', (e) => {
     const target = e.target as Element;
     if (playback.closeIfOutside(target)) swallowNextTap();
     if (!arrowMenu.hidden && !target.closest('[data-arrow-menu], [data-action="arrow"]')) {
       setArrowMenu(false);
-      swallowNextTap();
-    }
-    if (root.dataset.record === 'open' && !target.closest('[data-record-pop], [data-action="toggle-record"]')) {
-      setRecord(false);
       swallowNextTap();
     }
     if (!sessionPop.hidden && !sessionPop.contains(target) && !sessionChip.contains(target)) {
@@ -2333,6 +2399,12 @@ export function init(root: HTMLElement): void {
     const to = e.relatedTarget as Node | null;
     if (to && !sessionPop.contains(to) && to !== sessionChip) setSessionOpen(false);
   });
+  function onMoreFocusOut(e: FocusEvent) {
+    const to = e.relatedTarget as Node | null;
+    if (to && !morePop.contains(to) && !moreToggle.contains(to)) setMoreOpen(false);
+  }
+  morePop.addEventListener('focusout', onMoreFocusOut);
+  moreToggle.addEventListener('focusout', onMoreFocusOut);
 
   document.addEventListener('keydown', (e) => {
     // The tour's dialog handles its own keys (Esc is Saltar); none of the editor's shortcuts run under it.
@@ -2346,6 +2418,12 @@ export function init(root: HTMLElement): void {
     if (root.querySelector('dialog[data-confirm][open]')) return;
     if (root.dataset.signedIn === 'false') return;
     const target = e.target as HTMLElement;
+    if (e.key === 'Escape' && !morePop.hidden) {
+      e.preventDefault();
+      closeMoreAndFocus();
+      return;
+    }
+    if (morePop.contains(target)) return;
     if (e.key === 'Escape' && !sessionPop.hidden) {
       e.preventDefault();
       setSessionOpen(false);
@@ -2495,14 +2573,7 @@ export function init(root: HTMLElement): void {
     keysDialog.addEventListener('click', (e) => {
       if (e.target === keysDialog) keysDialog.close();
     });
-    // Opened from the keyboard, the focus goes back to ⌨. Opened with the mouse it does not, like the bar's other
-    // buttons (see the [data-action] click handler): Space then plays instead of opening the dialog again.
-    let openedWithMouse = false;
-    keysButton?.addEventListener('click', (e) => (openedWithMouse = e.detail > 0));
-    keysDialog.addEventListener('close', () => {
-      if (openedWithMouse) (document.activeElement as HTMLElement | null)?.blur();
-      else keysButton?.focus();
-    });
+    keysDialog.addEventListener('close', () => moreToggle.focus());
   }
 
   archivedList.addEventListener('click', (e) => {
@@ -2514,6 +2585,10 @@ export function init(root: HTMLElement): void {
   // A click on the dimmed screen around the card lands on the dialog itself: it closes too.
   archivedDialog.addEventListener('click', (e) => {
     if (e.target === archivedDialog) archivedDialog.close();
+  });
+  archivedDialog.addEventListener('close', () => {
+    const to = archiveOpener?.getClientRects().length && !archiveOpener.matches(':disabled') ? archiveOpener : moreToggle;
+    to.focus();
   });
 
   // --- Startup ---
@@ -2537,6 +2612,7 @@ export function init(root: HTMLElement): void {
     landscape,
     say: (text) => say(text),
     putAway: () => {
+      if (!morePop.hidden) closeMoreAndFocus();
       setRecord(false);
       setSessionOpen(false);
       setArrowMenu(false);
@@ -2551,6 +2627,9 @@ export function init(root: HTMLElement): void {
       return !!held;
     },
   });
+  coarsePointer.addEventListener('change', paintMore);
+  narrowBar.addEventListener('change', paintMore);
+  paintMore();
   if (account) loadGoogle().catch(() => {});
   const browserReady = openReviewStore().then((s) => {
     browser = s;
