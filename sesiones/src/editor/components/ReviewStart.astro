@@ -54,12 +54,14 @@ const { lang, timeZone, spots, surfers, demoFolder } = Astro.props;
     display: grid;
     gap: var(--s-3);
   }
-  /* On a short screen the form scrolls inside the picture area; the main action stays in view. */
   .review-start .primary {
+    min-height: 44px;
+  }
+  /* In the editor a short screen scrolls the form inside the picture area; the main action stays in view. */
+  :global([data-state='empty']) .review-start .primary {
     position: sticky;
     bottom: var(--s-2);
     z-index: 1;
-    min-height: 44px;
   }
   .text-action {
     min-height: 44px;
