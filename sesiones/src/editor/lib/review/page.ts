@@ -7,6 +7,7 @@ import { dayMonth, todayIn } from '../calendar';
 import { format } from '../../i18n';
 import { ask, confirmIn } from '../confirm';
 import { googleAccount, loadGoogle, LoginError, SIGNED_IN } from '../audio/google';
+import { init as initAudio } from '../audio/page';
 import { folderIn, send, verifyAccess, PermissionError, type Dependencies } from '../audio/upload';
 import { adjacentClip, clock, DEFAULT_FPS, length, middleEllipsis, position, scrubFrames, sortClips, stepFrame, type Clip } from './clips';
 import { Sketch, type Tool } from './draw';
@@ -58,8 +59,9 @@ import { openReviewStore, type ReviewStore, type StateStore } from './store';
 import { thumbKey, thumbTime } from './thumbs';
 import { initListWidth } from './list-width-page';
 import { initTour, type Tour } from './tour-page';
-import { initPicker, pickerOf } from '../roster/picker';
+import { initPicker } from '../roster/picker';
 import { rosterFor } from '../roster/sync';
+import { defaultCard, initSessionForm } from '../session-form';
 
 /** Texts built by the script; the rest already comes in the HTML. */
 export interface Texts {
@@ -215,12 +217,25 @@ export function init(root: HTMLElement): void {
   const messageBox = $('[data-message-box]');
   const retryButton = $('[data-action="retry"]');
   const { roster, config } = rosterFor()!;
+  const sessionListeners = new Set<() => void>();
+  let reviewIdentity = Symbol();
+  let reviewAttached = false;
+  const firstDay = $<HTMLInputElement>('[data-footage-date]');
+  const session = initSessionForm($<HTMLFieldSetElement>('[data-footage]'), {
+    roster,
+    config,
+    timeZone,
+    onChange: () => {
+      dateInput.value = firstDay.value;
+      sessionListeners.forEach((listener) => listener());
+    },
+  });
   const tagPop = $('[data-tag-pop]');
   /** Who surfs in the open clip: the roster's picker. The footage cards' picks come first in its list. */
   const tagPicker = initPicker($('[data-tag-pop] [data-student-picker]'), {
     roster,
     config,
-    priority: () => [...document.querySelectorAll('[data-footage-card] [data-student-picker]')].flatMap((el) => pickerOf(el)?.value() ?? []),
+    priority: () => session.read().flatMap((card) => card.surfers),
     onChange: () => tagClip(),
   });
   const tagPill = $('[data-action="toggle-tags"]');
@@ -258,6 +273,7 @@ export function init(root: HTMLElement): void {
   let store: StateStore | null = null;
   /** Which store the shown state came from: nothing loaded yet, the browser, or a folder. */
   let place: 'none' | 'browser' | 'folder' = 'none';
+  let browserBinding: Promise<void> | undefined;
   /** The work on the clips open now: tags, the review in progress and the uploaded reviews. */
   let state: FolderState = emptyState();
   /** Captures kept in memory too, in case the store fails. */
@@ -481,10 +497,11 @@ export function init(root: HTMLElement): void {
       outboxToggle.hidden = !pending && !uploadedCaptures(state).length;
       if (!uploading) paintFinish(format(texts.finishCount, { n: pending }), String(pending));
     }
-    const finishButton = root.querySelector<HTMLButtonElement>('[data-action="finish"]');
+    const finishButton = outboxPanel.querySelector<HTMLButtonElement>('[data-action="finish"]');
     // Not while lock() holds it: a split reloads the folder (and paints this) before it lets go.
     if (finishButton && !busy()) finishButton.disabled = !pending;
     dateInput.disabled = busy() || !!draft;
+    session.lock(!!draft, busy());
     const why = draft ? texts.sessionLocked : '';
     // The reason is for touch and screen readers too, not only a tooltip.
     dateInput.title = why;
@@ -570,6 +587,7 @@ export function init(root: HTMLElement): void {
     root.dataset.uploading = String(on);
     for (const b of locked()) b.disabled = on;
     dateInput.disabled = on || !!state.draft;
+    session.lock(!!state.draft, on);
     tagPicker.setDisabled(on);
     list.inert = on;
   }
@@ -1355,12 +1373,33 @@ export function init(root: HTMLElement): void {
 
   // --- Folder ---
 
+  function attachSession(next: FolderState, fresh: boolean, keepEmptySetup: boolean, archiveDay?: string) {
+    const record = next.draft?.log ?? next.uploads.at(-1);
+    if (keepEmptySetup && !record && !reviewAttached) return;
+    // The first explicit video pick can keep the setup, unless it opens saved work.
+    if (reviewAttached || !fresh || record) {
+      reviewIdentity = Symbol();
+      const defaults = defaultCard(timeZone);
+      session.replace(record?.footage?.length ? record.footage : [
+        { ...defaults, date: record?.talkDate ?? archiveDay ?? defaults.date },
+      ]);
+      dateInput.value = firstDay.value;
+    }
+    reviewAttached = true;
+  }
+
   /** Shows a state: its tags, its captures and, with a review in progress, the notice that it goes on. */
-  async function show(next: FolderState, inFolder: boolean) {
+  async function show(next: FolderState, inFolder: boolean, sessionOptions: {
+    fresh?: boolean;
+    keepSession?: boolean;
+    keepEmptySetup?: boolean;
+    archiveDay?: string;
+  } = {}) {
+    const { fresh = false, keepSession = false, keepEmptySetup = false, archiveDay } = sessionOptions;
+    if (!keepSession) attachSession(next, fresh, keepEmptySetup, archiveDay);
     state = next;
     blobs.clear();
     const draft = state.draft;
-    if (draft) dateInput.value = draft.log.talkDate;
     $('[data-restored]').hidden = !draft?.log.events.length;
     $('[data-restored-text]').textContent = draft
       ? format(inFolder ? texts.restoredFolder : texts.restored, { date: dayMonth(draft.log.talkDate), n: draftCaptures(state).length })
@@ -1371,24 +1410,44 @@ export function init(root: HTMLElement): void {
   }
 
   /** Keeps the work in this browser: files picked one by one, other browsers, or a folder the page cannot write to. */
-  async function useBrowser() {
-    if (place === 'browser') return;
-    await writes;
-    place = 'browser';
-    store = browser;
-    saveWarned = false;
-    await show((await browser?.state().catch(() => undefined)) ?? emptyState(), false);
+  async function useBrowser({ pickedVideos = false, fromFolder = false, keepEmptySetup = false } = {}) {
+    // A file pick during startup needs the browser state before it can attach its session.
+    while (browserBinding) await browserBinding;
+    if (place === 'browser') {
+      if (pickedVideos && !state.draft && !state.uploads.length) attachSession(state, true, false);
+      return;
+    }
+    const restoring = !pickedVideos && !fromFolder;
+    browserBinding = (async () => {
+      await writes;
+      const next = (await browser?.state().catch(() => undefined)) ?? emptyState();
+      if (restoring && (place !== 'none' || loadingFolder)) return;
+      place = 'browser';
+      store = browser;
+      saveWarned = false;
+      await show(next, false, { fresh: pickedVideos, keepEmptySetup: keepEmptySetup || restoring });
+    })();
+    try {
+      await browserBinding;
+    } finally {
+      browserBinding = undefined;
+    }
   }
 
   /** Keeps the work in the folder's .analysis/. A folder with none takes the browser's unfinished work, once. */
-  async function useFolder(handle: FileSystemDirectoryHandle) {
+  async function useFolder(handle: FileSystemDirectoryHandle, sessionOptions: {
+    fresh: boolean;
+    keepEmptySetup: boolean;
+    keepSession: boolean;
+  }) {
     await writes;
     const folder = new FolderStore(handle);
+    const fallback = { fromFolder: true, pickedVideos: sessionOptions.fresh, keepEmptySetup: sessionOptions.keepEmptySetup };
     // No permission, or media that refuses writes (a locked SD card): the work goes to the browser.
     if (!(await folder.writable())) {
       say(texts.folderReadOnly, 'warn');
       place = 'none';
-      return useBrowser();
+      return useBrowser(fallback);
     }
     let next: FolderState | undefined;
     try {
@@ -1398,12 +1457,12 @@ export function init(root: HTMLElement): void {
       console.error(e);
       say(texts.saveFailed, 'error', true);
       place = 'none';
-      return useBrowser();
+      return useBrowser(fallback);
     }
     place = 'folder';
     store = folder;
     saveWarned = false;
-    await show(next ?? (await adopt(folder)) ?? emptyState(), true);
+    await show(next ?? (await adopt(folder)) ?? emptyState(), true, sessionOptions);
   }
 
   /**
@@ -1430,7 +1489,7 @@ export function init(root: HTMLElement): void {
     return old;
   }
 
-  async function loadFolder(handle: FileSystemDirectoryHandle, reloadAfterSplit = false) {
+  async function loadFolder(handle: FileSystemDirectoryHandle, reloadAfterSplit = false, picked = true) {
     if (loadingFolder || (busy() && !reloadAfterSplit)) return;
     loadingFolder = true;
     try {
@@ -1439,7 +1498,11 @@ export function init(root: HTMLElement): void {
       archived = null;
       // Names that repeat across subfolders are left out (they cannot be deleted safely, see uniqueDirs).
       dirs = uniqueDirs(found);
-      await useFolder(handle);
+      await useFolder(handle, {
+        fresh: picked && found.length > 0,
+        keepEmptySetup: found.length === 0,
+        keepSession: reloadAfterSplit,
+      });
       await loadFiles(found.map((v) => v.file));
     } finally {
       loadingFolder = false;
@@ -1475,7 +1538,9 @@ export function init(root: HTMLElement): void {
     // The reviewer may have opened clips before IndexedDB answered: that choice stands.
     if (!browser || place !== 'none') return;
     const handle = canPickFolder() ? await browser.folder() : undefined;
-    if (handle && (await canRead(handle, false))) return loadFolder(handle);
+    const readable = handle && (await canRead(handle, false));
+    if (place !== 'none' || loadingFolder) return;
+    if (readable) return loadFolder(handle, false, false);
     await useBrowser();
     if (!handle) return;
     const button = $('[data-action="reopen"]');
@@ -1715,8 +1780,7 @@ export function init(root: HTMLElement): void {
       place = 'folder';
       store = readOnly ? browser : folder;
       saveWarned = false;
-      await show(structuredClone(review.state), true);
-      dateInput.value = review.day;
+      await show(structuredClone(review.state), true, { archiveDay: review.day });
       await loadFiles(found);
       const text = [
         format(texts.archivedOpened, { date: dayMonth(review.day), archive: archive.name }),
@@ -2063,12 +2127,12 @@ export function init(root: HTMLElement): void {
 
   filesInput.addEventListener('change', (e) => {
     const input = e.target as HTMLInputElement;
-    if (busy() || loadingFolder) return;
+    const files = [...(input.files ?? [])];
+    if (busy() || loadingFolder || !files.length) return;
     folderHandle = null;
     dirs = new Map();
     archived = null;
-    const files = [...(input.files ?? [])];
-    void useBrowser().then(() => loadFiles(files));
+    void useBrowser({ pickedVideos: true }).then(() => loadFiles(files));
   });
 
   // Drop video files on the picture.
@@ -2081,12 +2145,12 @@ export function init(root: HTMLElement): void {
   viewer.addEventListener('drop', (e) => {
     e.preventDefault();
     viewer.removeAttribute('data-dragging');
-    const dropped = [...(e.dataTransfer?.files ?? [])];
-    if (busy() || loadingFolder) return;
+    const dropped = [...(e.dataTransfer?.files ?? [])].filter((file) => isVideo(file.name));
+    if (busy() || loadingFolder || !dropped.length) return;
     folderHandle = null;
     dirs = new Map();
     archived = null;
-    if (dropped.length) void useBrowser().then(() => loadFiles(dropped.filter((f) => isVideo(f.name))));
+    void useBrowser({ pickedVideos: true }).then(() => loadFiles(dropped));
   });
 
   // A tap outside puts away the recording popover and, on a phone, the clip drawer.
@@ -2178,7 +2242,7 @@ export function init(root: HTMLElement): void {
       tagPill.focus();
       return;
     }
-    if (target.closest('input:not([type="range"]), select, textarea, [contenteditable], [data-audio]')) return;
+    if (target.closest('input:not([type="range"]), select, textarea, [contenteditable], [data-audio], [data-footage]')) return;
     if (e.altKey || e.metaKey) return;
     if (e.ctrlKey) {
       if (e.key.toLowerCase() === 'z') {
@@ -2243,6 +2307,14 @@ export function init(root: HTMLElement): void {
   // While audio is recorded in the panel, its summary says so, even when folded.
   const uploader = root.querySelector<HTMLElement>('[data-audio]');
   if (uploader) {
+    initAudio(uploader, {
+      reviewIdentity: () => reviewIdentity,
+      read: session.read,
+      onChange(listener) {
+        sessionListeners.add(listener);
+        return () => sessionListeners.delete(listener);
+      },
+    });
     const paintRecording = () => {
       root.dataset.recording = String(uploader.dataset.state === 'recording');
     };
@@ -2287,10 +2359,12 @@ export function init(root: HTMLElement): void {
 
   // --- Startup ---
 
-  dateInput.value = todayIn(timeZone);
+  dateInput.value = firstDay.value;
   // A cleared date field goes back to today: the review and the audio need a date for their file names.
   dateInput.addEventListener('change', () => {
     if (!dateInput.value) dateInput.value = todayIn(timeZone);
+    firstDay.value = dateInput.value;
+    sessionListeners.forEach((listener) => listener());
   });
   if (!canPickFolder()) {
     $('[data-action="pick-folder"]').hidden = true;

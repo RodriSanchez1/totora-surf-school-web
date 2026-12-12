@@ -7,6 +7,7 @@
 import { format, t, type Lang } from '../i18n';
 import type { State, Texts } from '../lib/audio/page';
 import type { SeedStudent } from '../lib/roster/roster';
+import type { RosterConfig } from '../lib/roster/sync';
 import SessionForm from './SessionForm.astro';
 import ConfirmDialog from './ConfirmDialog.astro';
 
@@ -17,9 +18,17 @@ interface Props {
   surfers?: SeedStudent[];
   audio?: { driveFolder: string; googleClientId: string; contact: string };
   demo?: State;
+  embedded?: boolean;
 }
 
-const { lang, timeZone, spots = [], surfers = [], audio, demo } = Astro.props;
+const { lang, timeZone, spots = [], surfers = [], audio, demo, embedded } = Astro.props;
+const roster: RosterConfig = {
+  seed: surfers,
+  avatarFiles: surfers.map((s) => s.id),
+  base: import.meta.env.BASE_URL,
+  folderId: audio?.driveFolder,
+  clientId: audio?.googleClientId,
+};
 const texts: Texts = {
   cut: t(lang, 'audio.cut'),
   pending: t(lang, 'audio.pending'),
@@ -44,6 +53,8 @@ const texts: Texts = {
       data-audio
       data-state={demo ?? 'login'}
       data-demo={demo}
+      data-embedded={embedded ? '' : undefined}
+      data-roster={!embedded && !demo ? JSON.stringify(roster) : undefined}
       data-folder={audio.driveFolder}
       data-client-id={audio.googleClientId}
       data-time-zone={timeZone}
@@ -60,13 +71,17 @@ const texts: Texts = {
         <p>
           {t(lang, 'audio.connectedAs')} <strong data-email>{demo ? 'coach@gmail.com' : ''}</strong>
         </p>
-        <label class="field">
-          {t(lang, 'audio.session')}
-          <input type="date" data-date required />
-        </label>
-        <div data-footage-slot>
-          <SessionForm lang={lang} spots={spots} surfers={surfers} />
-        </div>
+        {!embedded && (
+          <>
+            <label class="field">
+              {t(lang, 'audio.session')}
+              <input type="date" data-date required />
+            </label>
+            <div data-footage-slot>
+              <SessionForm lang={lang} spots={spots} surfers={surfers} />
+            </div>
+          </>
+        )}
         <div class="actions">
           <button type="button" class="btn record" data-action="record">
             ● {t(lang, 'audio.record')}
@@ -101,7 +116,7 @@ const texts: Texts = {
         <button type="button" class="btn primary" data-action="finish">
           ■ {t(lang, 'audio.finish')}
         </button>
-        <div data-footage-slot />
+        {!embedded && <div data-footage-slot />}
       </div>
 
       <div data-step="cut">
@@ -116,7 +131,7 @@ const texts: Texts = {
             {t(lang, 'audio.uploadWhatWeHave')}
           </button>
         </div>
-        <div data-footage-slot />
+        {!embedded && <div data-footage-slot />}
       </div>
 
       <div data-step="uploading">
@@ -161,8 +176,8 @@ const texts: Texts = {
 }
 
 <script>
-  import { init } from '../lib/audio/page';
-  document.querySelectorAll<HTMLElement>('[data-audio]:not([data-demo])').forEach(init);
+  import { initStandalone } from '../lib/audio/page';
+  document.querySelectorAll<HTMLElement>('[data-audio]:not([data-demo], [data-embedded])').forEach(initStandalone);
 </script>
 
 <style>

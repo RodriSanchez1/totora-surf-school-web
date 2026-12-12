@@ -16,6 +16,17 @@ import { send, PermissionError, verifyAccess, type Dependencies } from './upload
 
 export type State = 'login' | 'ready' | 'recording' | 'cut' | 'uploading' | 'done' | 'error';
 
+export interface SessionSource {
+  reviewIdentity(): symbol;
+  read(): Footage[];
+  onChange(listener: () => void): () => void;
+}
+
+export function audioSession(source: SessionSource) {
+  const footage = structuredClone(source.read());
+  return { date: footage[0].date, footage };
+}
+
 /** Texts built by the script; the rest already comes in the HTML. */
 export interface Texts {
   cut: string;
@@ -38,8 +49,53 @@ interface Download {
 
 const minutes = (chunks: number) => Math.max(1, Math.round((chunks * TIMESLICE) / 60_000));
 
-export function init(root: HTMLElement): void {
+export function initStandalone(root: HTMLElement): void {
   const { roster, config } = rosterFor()!;
+  const timeZone = root.dataset.timeZone!;
+  const dateInput = root.querySelector<HTMLInputElement>('[data-date]')!;
+  const footageBox = root.querySelector<HTMLFieldSetElement>('[data-footage]')!;
+  const firstDay = footageBox.querySelector<HTMLInputElement>('[data-footage-date]')!;
+  const identity = Symbol();
+  const listeners = new Set<() => void>();
+  const notify = () => listeners.forEach((listener) => listener());
+  const session = initSessionForm(footageBox, {
+    roster, config, timeZone, fallbackDate: () => dateInput.value, onChange: notify,
+  });
+
+  // In the standalone recorder the talk's date and the filmed day can differ.
+  dateInput.value = firstDay.value;
+  let firstDayEdited = false;
+  firstDay.addEventListener('change', () => { firstDayEdited = true; });
+  dateInput.addEventListener('change', () => {
+    if (!dateInput.value) dateInput.value = todayIn(timeZone);
+    if (!firstDayEdited) {
+      firstDay.value = dateInput.value;
+      notify();
+    }
+  });
+  init(root, {
+    reviewIdentity: () => identity,
+    read: session.read,
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  }, {
+    talkDate: () => dateInput.value,
+    show: (state) => root.querySelector(`[data-step="${state}"] [data-footage-slot]`)?.append(footageBox),
+  });
+}
+
+const initialized = new WeakSet<HTMLElement>();
+
+export function init(
+  root: HTMLElement,
+  source: SessionSource,
+  standalone?: { talkDate: () => string; show: (state: State) => void },
+): void {
+  if (initialized.has(root) || root.hasAttribute('data-demo')) return;
+  initialized.add(root);
+  const { roster } = rosterFor()!;
   const $ = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
   const folder = root.dataset.folder!;
   const timeZone = root.dataset.timeZone!;
@@ -52,10 +108,7 @@ export function init(root: HTMLElement): void {
       navigator.onLine ? Promise.resolve() : new Promise((r) => addEventListener('online', () => r(), { once: true })),
   };
 
-  const dateInput = $<HTMLInputElement>('[data-date]');
   const fileInput = $<HTMLInputElement>('[data-file]');
-  const footageBox = $<HTMLFieldSetElement>('[data-footage]');
-  const firstDay = $<HTMLInputElement>('[data-footage-date]');
   const mime = recordingFormat();
   /** The question before discarding a recording (ConfirmDialog.astro). */
   const confirmDialog = confirmIn(root);
@@ -64,6 +117,8 @@ export function init(root: HTMLElement): void {
   let recorder: Recorder | null = null;
   /** The recording in progress or just cut. */
   let current: Recording | null = null;
+  let recordingIdentity: symbol | undefined;
+  let starting = false;
   /** Recordings of this visit, with their chunks in memory (in case IndexedDB fails). */
   const local = new Map<string, { r: Recording; chunks: Blob[] }>();
   let backup = true;
@@ -73,8 +128,7 @@ export function init(root: HTMLElement): void {
     name?: string;
     url?: string;
     group?: string;
-    date?: string;
-    footage?: Footage[];
+    session?: ReturnType<typeof audioSession>;
     metaUrl?: string;
     metaDone?: boolean;
   } | null = null;
@@ -84,25 +138,24 @@ export function init(root: HTMLElement): void {
 
   const show = (state: State) => {
     root.dataset.state = state;
-    // The footage form follows the visible step, so it can be edited while recording.
-    root.querySelector(`[data-step="${state}"] [data-footage-slot]`)?.append(footageBox);
+    standalone?.show(state);
   };
 
-  const session = initSessionForm(footageBox, {
-    roster,
-    config,
-    timeZone,
-    fallbackDate: () => dateInput.value,
-    onChange: footageChanged,
-  });
+  const snapshot = () => {
+    const session = audioSession(source);
+    return { ...session, date: standalone?.talkDate() ?? session.date };
+  };
 
-  /** Saves the form on the recording in progress, so a reload does not lose it. */
-  function footageChanged() {
+  // Only deliberate edits to the recording's own session can change its saved footage.
+  source.onChange(() => {
     const r = current;
-    if (!r) return;
-    r.footage = session.read();
+    const state = root.dataset.state;
+    if (!r || recordingIdentity !== source.reviewIdentity() || (state !== 'recording' && state !== 'cut')) return;
+    const { date, footage } = snapshot();
+    if (date !== r.date || footage[0].date !== r.footage?.[0]?.date) return;
+    r.footage = footage;
     write((s) => s.save({ ...r }));
-  }
+  });
 
   /** Queues a write to the store. If it fails, the user is warned and the recording stays in memory. */
   function write(f: (s: Store) => Promise<void>) {
@@ -159,21 +212,23 @@ export function init(root: HTMLElement): void {
   }
 
   async function record(part: number, previous: Recording | null) {
-    if (!mime) return;
+    if (!mime || starting) return;
     const start = Date.now();
-    const date = previous?.date ?? dateInput.value;
+    const session = previous ?? snapshot();
+    const identity = previous ? recordingIdentity : source.reviewIdentity();
     const r: Recording = {
       id: String(start),
-      date,
-      group: previous?.group ?? groupOf(date, timeIn(timeZone, new Date(start))),
+      date: session.date,
+      group: previous?.group ?? groupOf(session.date, timeIn(timeZone, new Date(start))),
       part,
       mime,
       start,
       chunks: 0,
-      footage: session.read(),
+      footage: session.footage,
     };
     const chunks: Blob[] = [];
     backup = store !== null;
+    starting = true;
     try {
       recorder = await startRecording(mime, {
         chunk: (blob, n) => {
@@ -189,12 +244,17 @@ export function init(root: HTMLElement): void {
     } catch (e) {
       fail(e, () => show('ready'));
       return;
+    } finally {
+      starting = false;
     }
+    // While permission was pending, edits to the cut part could still be saved.
+    if (previous) r.footage = previous.footage;
     r.mime = recorder.mime;
     local.set(r.id, { r, chunks });
     if (backup) write((s) => s.save({ ...r }));
     $('[data-no-backup]').hidden = backup;
     current = r;
+    recordingIdentity = identity;
     startClock(start);
     show('recording');
   }
@@ -267,6 +327,7 @@ export function init(root: HTMLElement): void {
   };
 
   async function uploadGroup(group: string) {
+    show('uploading');
     await roster.sync();
     const parts = await partsOf(group);
     // The last part has the latest version of the form. Old recordings have none: no meta file.
@@ -319,16 +380,16 @@ export function init(root: HTMLElement): void {
   async function uploadFile() {
     const p = picked;
     if (!p) return;
-    await roster.sync();
-    p.date ??= dateInput.value;
-    p.group ??= groupOf(p.date, timeIn(timeZone, new Date()));
-    p.footage ??= session.read();
+    const { date, footage } = p.session ??= snapshot();
+    p.group ??= groupOf(date, timeIn(timeZone, new Date()));
     p.name ??= fileName(p.group, 1, extensionOfFile(p.file.name, p.file.type));
     const name = p.name;
+    showUpload(name);
     try {
+      await roster.sync();
       if (!p.metaDone) {
         const times = { [name]: { modified: new Date(p.file.lastModified).toISOString() } };
-        await sendMeta(p.group, p.date, p.footage, times, p.metaUrl, (url) => {
+        await sendMeta(p.group, date, footage, times, p.metaUrl, (url) => {
           p.metaUrl = url;
         });
         p.metaDone = true;
@@ -444,19 +505,6 @@ export function init(root: HTMLElement): void {
     if (b && root.contains(b)) actions[b.dataset.action!]?.(b);
   });
 
-  // The first card follows the talk's date until the user edits it.
-  let firstDayEdited = false;
-  firstDay.addEventListener('change', () => {
-    firstDayEdited = true;
-  });
-  dateInput.addEventListener('change', () => {
-    if (!dateInput.value) dateInput.value = todayIn(timeZone);
-    if (!firstDayEdited) {
-      firstDay.value = dateInput.value;
-      footageChanged();
-    }
-  });
-
   fileInput.addEventListener('change', () => {
     const file = fileInput.files?.[0];
     picked = file ? { file } : null;
@@ -477,7 +525,6 @@ export function init(root: HTMLElement): void {
 
   // --- Startup ---
 
-  dateInput.value = firstDay.value;
   if (!mime) {
     $('[data-action="record"]').hidden = true;
     $('[data-no-recorder]').hidden = false;

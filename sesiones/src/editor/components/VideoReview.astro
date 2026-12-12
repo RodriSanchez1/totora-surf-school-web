@@ -11,6 +11,7 @@ import type { Texts } from '../lib/review/page';
 import type { SeedStudent } from '../lib/roster/roster';
 import type { RosterConfig } from '../lib/roster/sync';
 import AudioUploader from './AudioUploader.astro';
+import SessionForm from './SessionForm.astro';
 import Avatar from './Avatar.astro';
 import StudentPicker from './StudentPicker.astro';
 import ReviewKeys from './ReviewKeys.astro';
@@ -264,7 +265,7 @@ const demoClips = [
     <div class="record-pop" id="record-pop" data-record-pop role="group" aria-labelledby="record-title">
       <p class="record-title" id="record-title">{t(lang, 'review.recordTitle')}</p>
       <p class="help">{t(lang, 'review.recordHelp')}</p>
-      {!demo && <AudioUploader lang={lang} timeZone={timeZone} spots={spots} surfers={surfers} audio={audio} />}
+      {!demo && <AudioUploader lang={lang} timeZone={timeZone} audio={audio} embedded />}
     </div>
   </div>
   {!demo && <ReviewKeys lang={lang} />}
@@ -443,6 +444,7 @@ const demoClips = [
     <div class="state" data-state="empty">
       <div class="card prose">
         <p>{t(lang, 'review.empty')}</p>
+        {!demo && <SessionForm lang={lang} spots={spots} surfers={surfers} />}
         <p class="warn-text" data-empty-note hidden></p>
         <button
           type="button"
@@ -1438,6 +1440,15 @@ const demoClips = [
   [data-view='empty'] [data-state='empty'],
   [data-view='error'] [data-state='error'] {
     display: grid;
+  }
+  [data-state='empty'] {
+    overflow: auto;
+    align-items: safe center;
+  }
+  [data-state='empty'] :global([data-footage]) {
+    text-align: start;
+    min-width: 0;
+    max-width: 100%;
   }
   [data-view='loading'] [data-state='loading'] {
     display: flex;
