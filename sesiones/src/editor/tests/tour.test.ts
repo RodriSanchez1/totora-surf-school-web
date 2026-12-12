@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { LANGS, t } from '../i18n';
 import {
   STEPS,
-  available,
   cutout,
   intersect,
   locate,
@@ -34,9 +33,9 @@ const NONE = { intro: false, tools: false, upload: false };
 const fresh: TourState = { signedIn: true, view: 'empty', immersive: false, open: null, seen: NONE, captured: false };
 
 describe('steps', () => {
-  it('has four steps in each part and a one-card tip', () => {
+  it('has two intro steps, four tool steps and a one-card tip', () => {
     const count = (flag: Flag) => STEPS.filter((s) => s.flag === flag).length;
-    expect([count('intro'), count('tools'), count('upload')]).toEqual([4, 4, 1]);
+    expect([count('intro'), count('tools'), count('upload')]).toEqual([2, 4, 1]);
   });
   it('has every text in each language, with well-formed glyph marks', () => {
     for (const key of tourKeys()) {
@@ -53,16 +52,8 @@ describe('locate', () => {
   it('centers a step with no target', () => {
     expect(locate(step('welcome'), false, none)).toEqual({ selector: null, box: null });
   });
-  it('takes the first target on screen', () => {
-    const folder = step('folder');
-    const startPick = '[data-review-start] [data-action="pick"]';
-    expect(locate(folder, false, only(startPick, '.bar > [data-action="pick-folder"]'))?.selector).toBe(
-      startPick,
-    );
-    expect(locate(folder, false, only('[data-review-start] [data-action="reopen"]', startPick))?.selector).toBe(
-      '[data-review-start] [data-action="reopen"]',
-    );
-    expect(locate(folder, false, only('.bar > [data-pick-files]'))?.selector).toBe('.bar > [data-pick-files]');
+  it.each([false, true])('targets the start card with compact layout %s', (compact) => {
+    expect(locate(step('start'), compact, only('[data-review-start]'))?.selector).toBe('[data-review-start]');
   });
   it('uses the compact targets on a phone', () => {
     const clips = step('clips');
@@ -71,29 +62,18 @@ describe('locate', () => {
     expect(locate(clips, false, only('.clips', '[data-action="toggle-list"]'))?.selector).toBe('.clips');
     expect(locate(clips, false, only('[data-action="toggle-list"]'))?.selector).toBe('[data-action="toggle-list"]');
   });
-  it('is null when no target is on screen', () => {
-    expect(locate(step('folder'), false, none)).toBeNull();
-  });
 });
 
 describe('stepsToShow', () => {
-  const open = { compact: false, sessionLocked: false };
-  it('drops the steps whose target is missing', () => {
-    expect(stepsToShow('intro', open, only('[data-field]')).map((s) => s.id)).toEqual(['welcome', 'day']);
-  });
-  it('drops the session step while an analysis locks it', () => {
-    expect(stepsToShow('intro', { ...open, sessionLocked: true }, all).map((s) => s.id)).toEqual(['welcome', 'record', 'folder']);
+  it.each([false, true])('omits the start step when the card is hidden with compact layout %s', (compact) => {
+    expect(stepsToShow('intro', compact, none).map((s) => s.id)).toEqual(['welcome']);
+    expect(stepsToShow('intro', compact, only('[data-review-start]')).map((s) => s.id)).toEqual(['welcome', 'start']);
   });
   it('keeps the four steps of part 2 when everything is there', () => {
-    expect(stepsToShow('tools', open, all).map((s) => s.id)).toEqual(['clips', 'play', 'draw', 'capture']);
-  });
-  it('rules out the session step once an analysis locks it, even after the part opened', () => {
-    expect(available(step('day'), open, all)).toBe(true);
-    expect(available(step('day'), { ...open, sessionLocked: true }, all)).toBe(false);
-    expect(available(step('record'), { ...open, sessionLocked: true }, all)).toBe(true);
+    expect(stepsToShow('tools', false, all).map((s) => s.id)).toEqual(['clips', 'play', 'draw', 'capture']);
   });
   it('has no tip without the upload button', () => {
-    expect(stepsToShow('upload', open, none)).toEqual([]);
+    expect(stepsToShow('upload', false, none)).toEqual([]);
   });
 });
 

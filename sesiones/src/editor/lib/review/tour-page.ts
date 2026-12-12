@@ -4,7 +4,6 @@
  */
 import { format } from '../../i18n';
 import {
-  available,
   cutout,
   intersect,
   locate,
@@ -27,8 +26,10 @@ export interface TourHooks {
   /** The editor's compact layout and, within it, a phone on its side (the same queries as page.ts). */
   compact: MediaQueryList;
   landscape: MediaQueryList;
+  /** Visible fallback when the previous focus is gone. */
+  replayTrigger: HTMLElement;
   say(text: string): void;
-  /** Puts away the recording popover and the phone's clip drawer. */
+  /** Closes disclosures and the phone's clip drawer. */
   putAway(): void;
   /** The tour is closed for good: shows a message held while it was open. True if there was one. */
   closed(): boolean;
@@ -36,6 +37,7 @@ export interface TourHooks {
 
 export interface Tour {
   isOpen(): boolean;
+  replay(): boolean;
   /** A capture was saved: the upload tip may start. */
   captureSaved(): void;
 }
@@ -67,7 +69,7 @@ function visibleBox(el: Element): Box | null {
 }
 
 function shown(el: Element | null): el is HTMLElement {
-  return el instanceof HTMLElement && el !== document.body && el.isConnected && el.getClientRects().length > 0;
+  return el instanceof HTMLElement && el !== document.body && el.isConnected && !el.matches(':disabled') && el.getClientRects().length > 0;
 }
 
 /** The words of a button, for the main button of the step that presses it. */
@@ -99,7 +101,7 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
   const replays = [...root.querySelectorAll<HTMLElement>('[data-tour-replay]')];
   if (!found || typeof found.showModal !== 'function') {
     for (const b of replays) b.hidden = true;
-    return { isOpen: () => false, captureSaved: () => {} };
+    return { isOpen: () => false, replay: () => false, captureSaved: () => {} };
   }
   const layer: HTMLDialogElement = found;
   const texts = JSON.parse(layer.dataset.tourTexts!) as Record<string, string>;
@@ -135,12 +137,8 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
     const el = root.querySelector(selector);
     return el && boxOf(el);
   };
-  const screen = () => ({
-    compact: compact(),
-    sessionLocked: root.querySelector<HTMLInputElement>('[data-footage-date]')?.disabled === true,
-  });
-  // A step's target may come or go after the part opened (clips loading, a restored analysis locking the day).
-  const can = (i: number) => available(steps[i], screen(), probe);
+  // A step's target may come or go after the part opened.
+  const can = (i: number) => locate(steps[i], compact(), probe) !== null;
   const bodyKey = (step: Step) => (compact() && step.compactBody) || step.body;
   // Thumbnails, the restored banner, the drawer or late web fonts move things: place it all again.
   const resize = new ResizeObserver(() => layout());
@@ -160,7 +158,7 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
   function start(flag: Flag): boolean {
     if (open || layer.open) return false;
     hooks.putAway();
-    const list = stepsToShow(flag, screen(), probe);
+    const list = stepsToShow(flag, compact(), probe);
     if (!list.length) return false;
     open = flag;
     steps = list;
@@ -193,10 +191,11 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
     layout();
   }
 
-  /** The button the folder step presses: the target itself, or the one inside it. None once a clip is ready. */
-  function pressable(): HTMLElement | null {
-    if (!target || !steps[index]?.act || root.dataset.view === 'ready') return null;
-    return target.matches('button, label') ? target : target.querySelector<HTMLElement>('button, label.btn');
+  function pressable(): HTMLButtonElement | null {
+    const action = steps[index]?.action;
+    if (!target || !action || root.dataset.view === 'ready') return null;
+    const button = target.querySelector<HTMLButtonElement>(action);
+    return shown(button) ? button : null;
   }
 
   function paint(step: Step) {
@@ -249,7 +248,6 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
   function close(mark: boolean) {
     if (!open) return;
     const was = open;
-    const last = target;
     if (mark) {
       seen[was] = true;
       saveSeen(storage, seen);
@@ -259,7 +257,7 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
     target = null;
     delete root.dataset.tourStep;
     layer.close();
-    [returnTo, ...replays, last].find(shown)?.focus();
+    [returnTo, hooks.replayTrigger].find(shown)?.focus();
     if (maybeStart()) return;
     const held = hooks.closed();
     if (mark && was !== 'upload' && !held && replays.some((button) => !button.hidden)) hooks.say(texts['tour.replayHint']);
@@ -283,11 +281,11 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
   layer.addEventListener('close', () => {
     if (open && !layer.open) close(true);
   });
-  for (const b of replays) {
-    b.addEventListener('click', () => {
-      if (!open) start(replayPart(root.dataset.view));
-    });
+  function replay(): boolean {
+    if (root.dataset.signedIn === 'false' || root.hasAttribute('data-immersive') || root.querySelector('dialog[open]')) return false;
+    return start(replayPart(root.dataset.view));
   }
+  for (const b of replays) b.addEventListener('click', replay);
 
   // A part closes without being remembered when the screen changes under it.
   new MutationObserver(() => {
@@ -305,6 +303,7 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
   maybeStart();
   return {
     isOpen: () => open !== null,
+    replay,
     captureSaved() {
       captured = true;
       if (!open) maybeStart();

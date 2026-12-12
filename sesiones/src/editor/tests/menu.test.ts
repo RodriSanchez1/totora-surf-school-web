@@ -33,6 +33,7 @@ describe('Más disclosure actions', () => {
     const tour = initTour(root, {} as TourHooks);
     expect(replay.hidden).toBe(true);
     expect(tour.isOpen()).toBe(false);
+    expect(tour.replay()).toBe(false);
   });
 });
 

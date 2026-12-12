@@ -2423,7 +2423,7 @@ export function init(root: HTMLElement): void {
       closeMoreAndFocus();
       return;
     }
-    if (morePop.contains(target)) return;
+    if (morePop.contains(target) && e.key !== '?') return;
     if (e.key === 'Escape' && !sessionPop.hidden) {
       e.preventDefault();
       setSessionOpen(false);
@@ -2486,6 +2486,10 @@ export function init(root: HTMLElement): void {
         e.preventDefault();
         sketch.undo();
       }
+      return;
+    }
+    if (e.key === '?') {
+      if (!e.repeat && tour?.replay()) e.preventDefault();
       return;
     }
     // On a focused button the space bar presses it (a mouse click already blurs it, so focus here means keyboard).
@@ -2610,6 +2614,7 @@ export function init(root: HTMLElement): void {
   tour = initTour(root, {
     compact,
     landscape,
+    replayTrigger: moreToggle,
     say: (text) => say(text),
     putAway: () => {
       if (!morePop.hidden) closeMoreAndFocus();
