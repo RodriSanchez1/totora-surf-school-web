@@ -26,6 +26,9 @@ const LEGACY_DRAFT = 'draft';
 const THUMBS = 'thumbs';
 const USED = 'usedAt';
 const FOLDER = 'folder';
+const LAST_PICK_FILES = 'last-pick-files';
+const FALLBACK_FOLDERS = 'fallback-folders';
+const folderPrefix = (index: number) => `folder:${index}:`;
 const ARCHIVE = 'archive';
 
 function result<T>(req: IDBRequest<T>): Promise<T> {
@@ -45,9 +48,11 @@ function complete(tx: IDBTransaction): Promise<void> {
 
 export class ReviewStore implements StateStore {
   readonly #db: IDBDatabase;
+  readonly #prefix: string;
 
-  constructor(db: IDBDatabase) {
+  constructor(db: IDBDatabase, prefix = '') {
     this.#db = db;
+    this.#prefix = prefix;
   }
 
   async #put(store: string, key: string, value: unknown): Promise<void> {
@@ -61,16 +66,16 @@ export class ReviewStore implements StateStore {
   }
 
   async state(): Promise<FolderState | undefined> {
-    const state = await this.#get<FolderState>(KV, STATE);
-    if (state) return state;
+    const state = await this.#get<FolderState>(KV, this.#prefix + STATE);
+    if (state || this.#prefix) return state;
     const old = await this.#get<LegacyDraft>(KV, LEGACY_DRAFT);
     return old ? fromDraft(old) : undefined;
   }
 
   async saveState(state: FolderState): Promise<void> {
     const tx = this.#db.transaction(KV, 'readwrite');
-    tx.objectStore(KV).put(state, STATE);
-    tx.objectStore(KV).delete(LEGACY_DRAFT);
+    tx.objectStore(KV).put(state, this.#prefix + STATE);
+    if (!this.#prefix) tx.objectStore(KV).delete(LEGACY_DRAFT);
     await complete(tx);
   }
 
@@ -89,26 +94,30 @@ export class ReviewStore implements StateStore {
   }
 
   capture(file: string): Promise<Blob | undefined> {
-    return this.#get<Blob>(CAPTURES, file);
+    return this.#get<Blob>(CAPTURES, this.#prefix + file);
   }
 
   saveCapture(file: string, blob: Blob): Promise<void> {
-    return this.#put(CAPTURES, file, blob);
+    return this.#put(CAPTURES, this.#prefix + file, blob);
   }
 
   async removeCapture(file: string): Promise<void> {
     const tx = this.#db.transaction(CAPTURES, 'readwrite');
-    tx.objectStore(CAPTURES).delete(file);
+    tx.objectStore(CAPTURES).delete(this.#prefix + file);
     await complete(tx);
   }
 
   /** Deletes the state, an old draft and every capture; the remembered folder stays. */
   async clear(): Promise<void> {
     const tx = this.#db.transaction([KV, CAPTURES], 'readwrite');
-    tx.objectStore(KV).delete(STATE);
-    tx.objectStore(KV).delete(LEGACY_DRAFT);
+    const done = complete(tx);
+    const kv = tx.objectStore(KV);
+    const folders = (await result<FileSystemDirectoryHandle[] | undefined>(kv.get(FALLBACK_FOLDERS))) ?? [];
+    for (const index of folders.keys()) kv.delete(folderPrefix(index) + STATE);
+    kv.delete(STATE);
+    kv.delete(LEGACY_DRAFT);
     tx.objectStore(CAPTURES).clear();
-    await complete(tx);
+    await done;
   }
 
   /** The folder of clips picked last time (a FileSystemDirectoryHandle, which IndexedDB can store). */
@@ -116,8 +125,47 @@ export class ReviewStore implements StateStore {
     return this.#get<FileSystemDirectoryHandle>(KV, FOLDER);
   }
 
-  saveFolder(handle: FileSystemDirectoryHandle): Promise<void> {
-    return this.#put(KV, FOLDER, handle);
+  async saveFolder(handle: FileSystemDirectoryHandle): Promise<void> {
+    const tx = this.#db.transaction(KV, 'readwrite');
+    const kv = tx.objectStore(KV);
+    kv.put(handle, FOLDER);
+    kv.delete(LAST_PICK_FILES);
+    await complete(tx);
+  }
+
+  async lastPickWasFiles(): Promise<boolean> {
+    return (await this.#get<boolean>(KV, LAST_PICK_FILES)) ?? false;
+  }
+
+  rememberFilePick(): Promise<void> {
+    return this.#put(KV, LAST_PICK_FILES, true);
+  }
+
+  /** A read-only directory keeps its own browser state and captures, including after reopening it. */
+  async forFolder(folder: FileSystemDirectoryHandle): Promise<StateStore>;
+  async forFolder(folder: FileSystemDirectoryHandle, create: false): Promise<StateStore | undefined>;
+  async forFolder(folder: FileSystemDirectoryHandle, create = true): Promise<StateStore | undefined> {
+    for (;;) {
+      const folders = (await this.#get<FileSystemDirectoryHandle[]>(KV, FALLBACK_FOLDERS)) ?? [];
+      for (const [index, saved] of folders.entries()) {
+        if (await folder.isSameEntry(saved)) return new ReviewStore(this.#db, folderPrefix(index));
+      }
+      if (!create) return undefined;
+      // Comparing handles is asynchronous. Recheck the append-only list in the write transaction
+      // in case another tab registered a folder while we were comparing.
+      const tx = this.#db.transaction(KV, 'readwrite');
+      const done = complete(tx);
+      const kv = tx.objectStore(KV);
+      try {
+        const latest = (await result<FileSystemDirectoryHandle[] | undefined>(kv.get(FALLBACK_FOLDERS))) ?? [];
+        if (latest.length === folders.length) {
+          kv.put([...folders, folder], FALLBACK_FOLDERS);
+          return new ReviewStore(this.#db, folderPrefix(folders.length));
+        }
+      } finally {
+        await done;
+      }
+    }
   }
 
   /** The archive folder picked last time; like the folder of clips, it stays through clear(). */

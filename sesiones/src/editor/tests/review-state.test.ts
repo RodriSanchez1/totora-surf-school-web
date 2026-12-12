@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { send, UPLOAD_URL } from '../lib/audio/upload';
 import type { Footage } from '../lib/footage';
-import { newLog, type ReviewEvent } from '../lib/review/log';
+import { newLog, reviewName, toJson, type ReviewEvent } from '../lib/review/log';
+import { finalLog, pendingCount } from '../lib/review/outbox';
 import {
   afterDiscard,
   afterUpload,
@@ -18,6 +20,7 @@ import {
   setTags,
   uploadedCaptures,
   withDelete,
+  withFootage,
   type FolderState,
 } from '../lib/review/state';
 
@@ -171,6 +174,12 @@ describe('formForReview', () => {
       fallback: defaults,
       cards: [{ date: '2026-10-26', time: 'afternoon', spot: undefined, surfers: [] }], incomplete: false,
     },
+    {
+      name: 'archive day when a legacy upload has no day',
+      state: { ...emptyState(), uploads: [{ ...upload, talkDate: '' }] },
+      fallback: defaults,
+      cards: [{ ...defaults[0], spot: undefined }], incomplete: false,
+    },
   ])('returns $name', ({ state, fallback, cards, incomplete }) => {
     const originalState = structuredClone(state);
     const originalFallback = structuredClone(fallback);
@@ -225,6 +234,60 @@ describe('hasWork', () => {
     expect(hasWork({ ...emptyState(), draft: { log, sessions: {}, uploaded: [] } })).toBe(false);
     expect(hasWork(working())).toBe(true);
     expect(hasWork(setTags(emptyState(), 'a.mp4', { surfers: ['juan'], kinds: [] }))).toBe(true);
+  });
+
+  it('keeps a session-only draft without changing the pending count', () => {
+    const footage: Footage[] = [{ date: log.talkDate, time: 'morning', surfers: ['juan'] }];
+    const draft = { log: { ...log, footage }, sessions: {}, uploaded: [] };
+    const state = { ...emptyState(), draft };
+    expect(hasWork(state)).toBe(true);
+    expect(fromDraft(draft).draft).toEqual(draft);
+    expect(pendingCount(state)).toBe(0);
+  });
+});
+
+describe('withFootage', () => {
+  it('restarts a failed JSON upload while preserving the legacy draft and completed capture', async () => {
+    const state = working();
+    const draft = state.draft!;
+    const name = reviewName(draft.log.group);
+    const file = draftCaptures(state)[0].file;
+    draft.sessions = { [name]: 'previous-log-url', [file]: 'capture-url' };
+    draft.uploaded = [file];
+    const footage: Footage[] = [{ date: draft.log.talkDate, time: 'afternoon', spot: 'North', surfers: ['juan'] }];
+    const edited = withFootage(draft, footage);
+    const before = toJson(finalLog(state));
+    const after = toJson(finalLog({ ...state, draft: edited }));
+    expect(edited).toEqual({
+      ...draft, log: { ...draft.log, footage }, sessions: { [file]: 'capture-url' },
+    });
+    expect(draft.sessions[name]).toBe('previous-log-url');
+    expect(JSON.parse(after)).toEqual({ ...JSON.parse(before), footage });
+
+    const calls: string[] = [];
+    const blob = new Blob([after], { type: 'application/json' });
+    const uploadUrl = 'https://new-log-upload.example/';
+    await send({
+      fetch: async (input, options) => {
+        const url = String(input);
+        calls.push(url);
+        if (options?.method === 'POST') {
+          expect(url).toBe(UPLOAD_URL);
+          return new Response(null, { headers: { Location: uploadUrl } });
+        }
+        expect(url).toBe(uploadUrl);
+        if (!options?.body) return new Response(null, { status: 308 });
+        expect(await (options.body as Blob).text()).toBe(after);
+        return new Response(null);
+      },
+      token: async () => 'test-token',
+      waitForConnection: async () => {},
+    }, {
+      file: { name, mime: blob.type, size: blob.size, folder: 'test-folder' },
+      blob,
+      url: edited.sessions[name],
+    });
+    expect(calls).toEqual([UPLOAD_URL, uploadUrl, uploadUrl]);
   });
 });
 

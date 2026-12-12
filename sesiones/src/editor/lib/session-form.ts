@@ -75,7 +75,12 @@ export function initSessionForm(root: HTMLFieldSetElement, options: Options): Se
     read() {
       return cards.map(({ date, time, spot, other, picker }) => {
         const name = (!spot || spot.value === OTHER_SPOT ? other.value : spot.value).trim();
-        return { date: date.value, time: time.value as TimeOfDay, ...(name ? { spot: name } : {}), surfers: picker.value() };
+        return {
+          date: date.value || fallbackDate?.() || cards[0].date.value || todayIn(timeZone),
+          time: time.value as TimeOfDay,
+          ...(name ? { spot: name } : {}),
+          surfers: picker.value(),
+        };
       });
     },
     replace(data) {

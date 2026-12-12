@@ -189,12 +189,6 @@ const demoClips = [
     >
       ☰
     </button>
-    <label class="field" data-field>
-      <span class="field-label">{t(lang, 'review.session')}</span>
-      <input type="date" data-date required aria-describedby="lock-why" />
-      <span class="lock" data-lock-icon aria-hidden="true" hidden>🔒</span>
-      <span class="visually-hidden" id="lock-why" data-lock-why aria-hidden="true"></span>
-    </label>
     <button type="button" class="btn bar-pick" data-action="pick-folder" data-lock title={t(lang, 'review.pickFolder')} aria-label={t(lang, 'review.pickFolder')}>
       <span aria-hidden="true">📁</span><span class="label">{t(lang, 'review.pickFolder')}</span>
     </button>
@@ -210,7 +204,7 @@ const demoClips = [
     <span class="visually-hidden" id="split-why" data-split-why></span>
     <label class="btn bar-pick" data-pick-files title={t(lang, 'review.pickFiles')} hidden>
       <span aria-hidden="true">🎞</span><span class="label">{t(lang, 'review.pickFiles')}</span>
-      <input type="file" multiple accept="video/*,.mp4,.mov,.m4v" class="visually-hidden" data-files aria-label={t(lang, 'review.pickFiles')} />
+      <input type="file" multiple accept="video/*,.mp4,.mov,.m4v" class="visually-hidden" data-files data-lock aria-label={t(lang, 'review.pickFiles')} />
     </label>
     <button type="button" class="btn reopen" data-action="reopen" data-lock hidden></button>
     <span class="spacer"></span>
@@ -812,60 +806,9 @@ const demoClips = [
   .spacer {
     flex: 1;
   }
-  /* Narrow screens: the date box shrinks down to a whole date (dd/mm/yyyy and its calendar icon), never less.
-     When the bar is full (recording, an analysis open and captures to upload), the buttons wrap to a second row. */
   .bar {
     flex-wrap: wrap;
     row-gap: var(--s-2);
-  }
-  .field {
-    display: flex;
-    align-items: center;
-    gap: var(--s-2);
-    font: 13px var(--font-head);
-    /* The basis decides when the row wraps: a whole date, growing up to 10rem when there is room. */
-    flex: 1 0 8.5rem;
-    min-width: 0;
-    max-width: 10rem;
-  }
-  select,
-  input[type='date'] {
-    font: 16px var(--font-body);
-    min-height: var(--hit);
-    width: 100%;
-    min-width: 0;
-    max-width: 10rem;
-    padding: var(--s-1) var(--s-2);
-    border: var(--border);
-    border-radius: var(--radius);
-    background: var(--c-white);
-  }
-  /* Locked while an analysis is open: still readable (not faded), with a padlock; a tap says why. */
-  select:disabled,
-  input[type='date']:disabled {
-    opacity: 1;
-    color: var(--c-ink);
-    background: var(--c-paper);
-    pointer-events: none;
-    /* No chevron on a box that cannot open: the padlock takes its place. */
-    appearance: none;
-    -webkit-appearance: none;
-    padding-right: 30px;
-  }
-  .field {
-    position: relative;
-  }
-  .field[data-locked] {
-    cursor: not-allowed;
-  }
-  .lock {
-    position: absolute;
-    right: 9px;
-    top: 50%;
-    transform: translateY(-50%);
-    font-size: 16px;
-    line-height: 1;
-    pointer-events: none;
   }
   /* The focus ring is ink on the orange page and on paper (sky only reaches 1.3:1 on orange). */
   .review :global(:focus-visible),
@@ -881,15 +824,6 @@ const demoClips = [
   .btn .label,
   .rec-label {
     display: none;
-  }
-  /* The session label stays for screen readers when the bar has no room for it. */
-  .field-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .icon {
     width: 1.25em;
@@ -2130,13 +2064,6 @@ const demoClips = [
     .btn .label {
       display: inline;
     }
-    .field-label {
-      position: static;
-      width: auto;
-      height: auto;
-      overflow: visible;
-      clip-path: none;
-    }
     [data-recording='true'] .rec-label {
       display: inline;
     }
@@ -2156,14 +2083,6 @@ const demoClips = [
     }
     .bar {
       margin-bottom: var(--s-2);
-    }
-    .field {
-      flex: none;
-      max-width: none;
-    }
-    select,
-    input[type='date'] {
-      width: auto;
     }
     [data-has-clips='true'] .bar > .bar-pick {
       display: inline-flex;

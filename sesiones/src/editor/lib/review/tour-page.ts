@@ -137,7 +137,7 @@ export function initTour(root: HTMLElement, hooks: TourHooks): Tour {
   };
   const screen = () => ({
     compact: compact(),
-    sessionLocked: root.querySelector<HTMLSelectElement>('[data-date]')?.disabled === true,
+    sessionLocked: root.querySelector<HTMLInputElement>('[data-footage-date]')?.disabled === true,
   });
   // A step's target may come or go after the part opened (clips loading, a restored analysis locking the day).
   const can = (i: number) => available(steps[i], screen(), probe);

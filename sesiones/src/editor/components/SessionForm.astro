@@ -19,7 +19,7 @@ const { lang, spots, surfers, compact = false, initial } = Astro.props;
   <legend class:list={{ 'visually-hidden': compact }}>{t(lang, 'footage.title')}</legend>
   {!compact && <p class="help">{t(lang, 'footage.help')}</p>}
   <div data-footage-cards>
-    <FootageCard lang={lang} spots={spots} surfers={surfers} date={initial?.date} time={initial?.time ?? 'morning'} />
+    <FootageCard lang={lang} spots={spots} surfers={surfers} date={initial?.date} time={initial?.time ?? 'morning'} reviewDate={compact} />
   </div>
   <button type="button" class="btn" data-action="add-footage">
     + {t(lang, 'footage.add')}

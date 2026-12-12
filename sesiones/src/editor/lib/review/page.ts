@@ -7,6 +7,7 @@ import { dayMonth, todayIn } from '../calendar';
 import { format } from '../../i18n';
 import { ask, confirmIn } from '../confirm';
 import { googleAccount, loadGoogle, LoginError, SIGNED_IN } from '../audio/google';
+import type { Footage } from '../footage';
 import { init as initAudio } from '../audio/page';
 import { folderIn, send, verifyAccess, PermissionError, type Dependencies } from '../audio/upload';
 import { adjacentClip, clock, DEFAULT_FPS, length, middleEllipsis, position, scrubFrames, sortClips, stepFrame, type Clip } from './clips';
@@ -48,10 +49,12 @@ import {
   draftCaptures,
   emptyState,
   forgetClips,
+  formForReview,
   hasWork,
   setTags as withTags,
   uploadedCaptures,
   withDelete,
+  withFootage,
   type Draft,
   type FolderState,
 } from './state';
@@ -158,6 +161,16 @@ interface Entry extends Clip {
   item: HTMLElement;
 }
 
+interface SetupSession {
+  cards: Footage[];
+  identity: symbol;
+}
+
+interface ReviewStart {
+  /** Only a start from the empty setup can bring unsaved cards to a different destination. */
+  setup?: SetupSession;
+}
+
 /** Characters of a file name shown in the clip list before the middle is cut. */
 const NAME_MAX = 14;
 /** While playing, the time readout and the seek bar are painted at most this often (ms). */
@@ -199,7 +212,6 @@ export function init(root: HTMLElement): void {
       navigator.onLine ? Promise.resolve() : new Promise((r) => addEventListener('online', () => r(), { once: true })),
   };
 
-  const dateInput = $<HTMLInputElement>('[data-date]');
   const field = $('[data-field]');
   const lockIcon = $('[data-lock-icon]');
   const lockWhy = $('[data-lock-why]');
@@ -221,14 +233,13 @@ export function init(root: HTMLElement): void {
   let reviewIdentity = Symbol();
   let reviewAttached = false;
   const firstDay = $<HTMLInputElement>('[data-footage-date]');
+  lockWhy.id = 'lock-why';
+  firstDay.setAttribute('aria-describedby', lockWhy.id);
   const session = initSessionForm($<HTMLFieldSetElement>('[data-footage]'), {
     roster,
     config,
     timeZone,
-    onChange: () => {
-      dateInput.value = firstDay.value;
-      sessionListeners.forEach((listener) => listener());
-    },
+    onChange: editSession,
   });
   const tagPop = $('[data-tag-pop]');
   /** Who surfs in the open clip: the roster's picker. The footage cards' picks come first in its list. */
@@ -271,9 +282,11 @@ export function init(root: HTMLElement): void {
   let browser: ReviewStore | null = null;
   /** Where the work is kept now: the folder's .analysis/ or the browser. */
   let store: StateStore | null = null;
+  let diskCaptures: FolderStore | null = null;
   /** Which store the shown state came from: nothing loaded yet, the browser, or a folder. */
   let place: 'none' | 'browser' | 'folder' = 'none';
-  let browserBinding: Promise<void> | undefined;
+  let destinationLoad: Promise<void> | undefined;
+  let restoringFolder: Promise<void> | undefined;
   /** The work on the clips open now: tags, the review in progress and the uploaded reviews. */
   let state: FolderState = emptyState();
   /** Captures kept in memory too, in case the store fails. */
@@ -289,14 +302,12 @@ export function init(root: HTMLElement): void {
   let uploading = false;
   /** While a split moves the clips out, nothing may touch the state, the folder or a clip file. */
   let splitting = false;
-  /** An upload or a split is running: the state, the folder and the open clip are not to be touched. */
-  const busy = () => uploading || splitting;
-  // Finish loading the folder before an upload or split starts using its state and clip list.
-  let loadingFolder = false;
+  /** Work stays with the current store until a destination change, upload or split finishes. */
+  const busy = () => uploading || splitting || !!destinationLoad;
   /** The folder the split archives into, remembered in the browser; null until picked. */
   let archiveHandle: FileSystemDirectoryHandle | null = null;
   /** Non-null while an archived review is open (its clips come from the archive, not from a day folder). */
-  let archived: { label: string } | null = null;
+  let archived: { day: string; label: string } | null = null;
   /** The reviews listed in the archived-review dialog, by row index. */
   let archivedReviews: ArchivedReview[] = [];
   /** Thumbnail passes that may still hold a clip file, including a pass from the previous folder load. */
@@ -500,15 +511,7 @@ export function init(root: HTMLElement): void {
     const finishButton = outboxPanel.querySelector<HTMLButtonElement>('[data-action="finish"]');
     // Not while lock() holds it: a split reloads the folder (and paints this) before it lets go.
     if (finishButton && !busy()) finishButton.disabled = !pending;
-    dateInput.disabled = busy() || !!draft;
-    session.lock(!!draft, busy());
-    const why = draft ? texts.sessionLocked : '';
-    // The reason is for touch and screen readers too, not only a tooltip.
-    dateInput.title = why;
-    field.title = why;
-    field.toggleAttribute('data-locked', !!draft);
-    lockIcon.hidden = !draft;
-    lockWhy.textContent = why;
+    paintSession();
     $('[data-action="discard"]').hidden = !draft;
     for (const c of clips) {
       c.item.classList.toggle('has-capture', allCaptures().some((e) => e.clip === c.file.name));
@@ -516,6 +519,18 @@ export function init(root: HTMLElement): void {
     }
     paintShots();
     paintSplit();
+  }
+
+  function paintSession() {
+    const draft = state.draft;
+    session.lock(!!draft, busy());
+    const why = draft ? texts.sessionLocked : '';
+    firstDay.title = why;
+    field.title = why;
+    field.toggleAttribute('data-locked', !!draft);
+    lockIcon.hidden = !draft;
+    lockWhy.textContent = why;
+    root.toggleAttribute('data-session-incomplete', !!draft && !draft.log.footage?.length);
   }
 
   /** What a split would move now: each clip on the day the list shows for it, to its students or the record. */
@@ -540,7 +555,7 @@ export function init(root: HTMLElement): void {
     const can = canPickFolder();
     for (const button of openArchivedButtons) button.hidden = !can;
     changeArchiveButton.hidden = !(can && archiveHandle);
-    splitButton.hidden = !(can && place === 'folder' && folderHandle && !archived && hasSplitWork(splitItems()));
+    splitButton.hidden = !(can && store instanceof FolderStore && folderHandle && !archived && hasSplitWork(splitItems()));
     const waits = splitWaits();
     const why = waits ? texts.splitWaitUpload : '';
     // While an upload or a split runs, lock() holds every button: nothing is enabled from here.
@@ -582,12 +597,11 @@ export function init(root: HTMLElement): void {
     outboxToggle?.setAttribute('aria-label', long);
   }
 
-  /** While an upload or a split runs, nothing that changes the draft can be touched, and no clip opens. */
+  /** Keep review controls still during destination changes, uploads and splits. */
   function lock(on: boolean) {
-    root.dataset.uploading = String(on);
+    root.dataset.uploading = String(uploading || splitting);
     for (const b of locked()) b.disabled = on;
-    dateInput.disabled = on || !!state.draft;
-    session.lock(!!state.draft, on);
+    paintSession();
     tagPicker.setDisabled(on);
     list.inert = on;
   }
@@ -612,10 +626,23 @@ export function init(root: HTMLElement): void {
   function ensureDraft(): Draft {
     if (!state.draft) {
       const now = new Date();
-      const date = dateInput.value;
-      state = { ...state, draft: { log: newLog(date, `${date}_${clockIn(timeZone, now)}`, now), sessions: {}, uploaded: [] } };
+      const footage = session.read();
+      const date = footage[0].date;
+      const log = { ...newLog(date, `${date}_${clockIn(timeZone, now)}`, now), footage };
+      state = { ...state, draft: { log, sessions: {}, uploaded: [] } };
     }
     return state.draft!;
+  }
+
+  function editSession() {
+    if (busy()) return;
+    if (reviewAttached) {
+      if (state.draft) state = { ...state, draft: withFootage(state.draft, session.read()) };
+      else ensureDraft();
+      persist();
+      paintStatus();
+    }
+    sessionListeners.forEach((listener) => listener());
   }
 
   function record(event: NewEvent) {
@@ -1199,7 +1226,10 @@ export function init(root: HTMLElement): void {
   // --- Upload ---
 
   async function blobOf(file: string): Promise<Blob | undefined> {
-    return blobs.get(file) ?? (await store?.capture(file).catch(() => undefined));
+    const disk = diskCaptures;
+    return blobs.get(file)
+      ?? (await store?.capture(file).catch(() => undefined))
+      ?? (await disk?.capture(file).catch(() => undefined));
   }
 
   /** "Subiendo 2 de 4…" in the toast and inside the upload button. */
@@ -1237,7 +1267,7 @@ export function init(root: HTMLElement): void {
   }
 
   async function finish() {
-    if (busy() || loadingFolder) return;
+    if (busy()) return;
     if (!pendingCount(state)) return say(texts.nothing, 'warn');
     if (!deps || !folderId) return;
     // Only changed tags and no review yet: the upload is a review with no captures.
@@ -1291,6 +1321,7 @@ export function init(root: HTMLElement): void {
       });
       // Everything stays: the review joins the uploads and its captures get their ✓.
       state = afterUpload(state, new Date().toISOString());
+      replaceSession(state, undefined, archived?.day);
       persist();
       await writes;
       $('[data-restored]').hidden = true;
@@ -1328,16 +1359,19 @@ export function init(root: HTMLElement): void {
   }
 
   async function discard() {
-    if (busy()) return;
+    const draft = state.draft;
+    if (!draft || busy()) return;
     const yes = await ask(confirmDialog, {
       title: texts.discardTitle,
       body: texts.discardBody,
       confirm: texts.discardYes,
       cancel: texts.discardNo,
     });
-    if (!yes || busy()) return;
+    if (!yes || busy() || state.draft !== draft) return;
     const files = draftCaptures(state).map((e) => e.file);
     state = afterDiscard(state);
+    reviewIdentity = Symbol();
+    replaceSession(state, undefined, archived?.day);
     persist();
     const s = store;
     for (const file of files) {
@@ -1373,96 +1407,117 @@ export function init(root: HTMLElement): void {
 
   // --- Folder ---
 
-  function attachSession(next: FolderState, fresh: boolean, keepEmptySetup: boolean, archiveDay?: string) {
-    const record = next.draft?.log ?? next.uploads.at(-1);
-    if (keepEmptySetup && !record && !reviewAttached) return;
-    // The first explicit video pick can keep the setup, unless it opens saved work.
-    if (reviewAttached || !fresh || record) {
-      reviewIdentity = Symbol();
-      const defaults = defaultCard(timeZone);
-      session.replace(record?.footage?.length ? record.footage : [
-        { ...defaults, date: record?.talkDate ?? archiveDay ?? defaults.date },
-      ]);
-      dateInput.value = firstDay.value;
-    }
-    reviewAttached = true;
+  function startReview(): ReviewStart {
+    return { setup: reviewAttached ? undefined : { cards: session.read(), identity: reviewIdentity } };
   }
 
-  /** Shows a state: its tags, its captures and, with a review in progress, the notice that it goes on. */
-  async function show(next: FolderState, inFolder: boolean, sessionOptions: {
-    fresh?: boolean;
-    keepSession?: boolean;
-    keepEmptySetup?: boolean;
+  function replaceSession(next: FolderState, setup?: SetupSession, archiveDay?: string) {
+    const defaults = defaultCard(timeZone);
+    if (archiveDay) defaults.date = archiveDay;
+    const { cards } = formForReview(next, setup?.cards ?? [defaults]);
+    session.replace(cards);
+  }
+
+  /** Shows the review belonging to the store already selected by the caller. */
+  async function show(next: FolderState, inFolder: boolean, options: {
+    start?: ReviewStart;
+    attached?: boolean;
+    sameReview?: boolean;
     archiveDay?: string;
   } = {}) {
-    const { fresh = false, keepSession = false, keepEmptySetup = false, archiveDay } = sessionOptions;
-    if (!keepSession) attachSession(next, fresh, keepEmptySetup, archiveDay);
+    const record = next.draft?.log ?? next.uploads.at(-1);
+    const { start, attached = true, sameReview, archiveDay } = options;
+    // An empty passive restore leaves the editable setup alone, even if it finished after the coach typed.
+    const keepSetup = !start && !reviewAttached && !record && !archiveDay;
+    const setup = record ? undefined : start?.setup;
+    if (!keepSetup) {
+      if (!sameReview) reviewIdentity = setup?.identity ?? Symbol();
+      replaceSession(next, setup, archiveDay);
+    }
     state = next;
+    reviewAttached = attached || !!record;
+    if (start && !record) {
+      ensureDraft();
+      persist();
+    }
     blobs.clear();
     const draft = state.draft;
     $('[data-restored]').hidden = !draft?.log.events.length;
     $('[data-restored-text]').textContent = draft
-      ? format(inFolder ? texts.restoredFolder : texts.restored, { date: dayMonth(draft.log.talkDate), n: draftCaptures(state).length })
+      ? format(inFolder ? texts.restoredFolder : texts.restored, { date: dayMonth(firstDay.value), n: draftCaptures(state).length })
       : '';
     syncTags();
     paintStatus();
     await renderShots();
   }
 
-  /** Keeps the work in this browser: files picked one by one, other browsers, or a folder the page cannot write to. */
-  async function useBrowser({ pickedVideos = false, fromFolder = false, keepEmptySetup = false } = {}) {
-    // A file pick during startup needs the browser state before it can attach its session.
-    while (browserBinding) await browserBinding;
-    if (place === 'browser') {
-      if (pickedVideos && !state.draft && !state.uploads.length) attachSession(state, true, false);
-      return;
-    }
-    const restoring = !pickedVideos && !fromFolder;
-    browserBinding = (async () => {
-      await writes;
-      const next = (await browser?.state().catch(() => undefined)) ?? emptyState();
-      if (restoring && (place !== 'none' || loadingFolder)) return;
-      place = 'browser';
-      store = browser;
-      saveWarned = false;
-      await show(next, false, { fresh: pickedVideos, keepEmptySetup: keepEmptySetup || restoring });
-    })();
-    try {
-      await browserBinding;
-    } finally {
-      browserBinding = undefined;
-    }
+  /** Serialize destination changes, including file and drop loads, before any new work can use the store. */
+  function changeDestination(load: () => Promise<void>) {
+    if (busy()) return;
+    destinationLoad = Promise.resolve().then(load).catch((error) => {
+      if ((error as DOMException).name !== 'AbortError') console.error(error);
+    }).finally(() => {
+      destinationLoad = undefined;
+      lock(false);
+      paintStatus();
+    });
+    lock(true);
+    return destinationLoad;
   }
 
-  /** Keeps the work in the folder's .analysis/. A folder with none takes the browser's unfinished work, once. */
-  async function useFolder(handle: FileSystemDirectoryHandle, sessionOptions: {
-    fresh: boolean;
-    keepEmptySetup: boolean;
-    keepSession: boolean;
-  }) {
+  /** Files picked individually share the browser review, apart from any directory. */
+  async function useBrowser(start?: ReviewStart) {
+    await browserReady;
+    await writes;
+    if (start && place === 'browser' && reviewAttached) {
+      // Reselecting files keeps the open review and its audio identity.
+      if (!state.draft && !state.uploads.length) {
+        ensureDraft();
+        persist();
+      }
+      return;
+    }
+    const next = place === 'browser' ? state : (await browser?.state().catch(() => undefined)) ?? emptyState();
+    if (!start) {
+      while (destinationLoad) await destinationLoad;
+      if (place !== 'none') return;
+    }
+    place = 'browser';
+    store = browser;
+    diskCaptures = null;
+    saveWarned = false;
+    await show(next, false, { start, attached: !!start });
+  }
+
+  async function folderFallback(handle: FileSystemDirectoryHandle, create = true) {
+    await browserReady;
+    const scoped = create ? browser?.forFolder(handle) : browser?.forFolder(handle, false);
+    return (await scoped?.catch((error) => console.error(error))) ?? null;
+  }
+
+  /** Use the directory's own state or its browser fallback. Never overwrite an unreadable review.json. */
+  async function useFolder(handle: FileSystemDirectoryHandle, foundClips: boolean) {
     await writes;
     const folder = new FolderStore(handle);
-    const fallback = { fromFolder: true, pickedVideos: sessionOptions.fresh, keepEmptySetup: sessionOptions.keepEmptySetup };
-    // No permission, or media that refuses writes (a locked SD card): the work goes to the browser.
-    if (!(await folder.writable())) {
-      say(texts.folderReadOnly, 'warn');
-      place = 'none';
-      return useBrowser(fallback);
-    }
     let next: FolderState | undefined;
     try {
       next = await folder.state();
-    } catch (e) {
-      // A review.json it cannot read is never overwritten: the work goes to the browser this time.
-      console.error(e);
+    } catch (error) {
+      console.error(error);
       say(texts.saveFailed, 'error', true);
-      place = 'none';
-      return useBrowser(fallback);
+      const fallback = await folderFallback(handle);
+      return { target: fallback, next: await fallback?.state().catch(() => undefined) };
     }
-    place = 'folder';
-    store = folder;
-    saveWarned = false;
-    await show(next ?? (await adopt(folder)) ?? emptyState(), true, sessionOptions);
+    const writable = await folder.writable();
+    const fallback = await folderFallback(handle, !writable);
+    const saved = await fallback?.state().catch(() => undefined);
+    // A review already stored by this browser stays available if the directory becomes writable.
+    if (writable && !saved) {
+      next ??= foundClips ? await adopt(folder) : undefined;
+      return { target: folder, next };
+    }
+    if (!writable) say(texts.folderReadOnly, 'warn');
+    return { target: fallback, next: saved ?? next, disk: folder };
   }
 
   /**
@@ -1489,60 +1544,100 @@ export function init(root: HTMLElement): void {
     return old;
   }
 
-  async function loadFolder(handle: FileSystemDirectoryHandle, reloadAfterSplit = false, picked = true) {
-    if (loadingFolder || (busy() && !reloadAfterSplit)) return;
-    loadingFolder = true;
-    try {
-      const found = await videosIn(handle);
-      folderHandle = handle;
-      archived = null;
-      // Names that repeat across subfolders are left out (they cannot be deleted safely, see uniqueDirs).
-      dirs = uniqueDirs(found);
-      await useFolder(handle, {
-        fresh: picked && found.length > 0,
-        keepEmptySetup: found.length === 0,
-        keepSession: reloadAfterSplit,
+  async function loadFolder(handle: FileSystemDirectoryHandle, start?: ReviewStart, reloadAfterSplit = false) {
+    const found = await videosIn(handle);
+    await browserReady;
+    const { target, next, disk } = await useFolder(handle, found.length > 0);
+    const sameFolder = handle === folderHandle ||
+      (!!folderHandle && await handle.isSameEntry?.(folderHandle).catch(() => false));
+    const keepMemory = sameFolder && reviewAttached && !target && !store;
+    const saved = keepMemory || (next && (next.draft || hasWork(next) || resumingSplit(next) || Object.keys(next.splitPending ?? {}).length));
+    if (start && !found.length && !saved) {
+      const note = $('[data-empty-note]');
+      note.textContent = texts.noVideos;
+      note.hidden = false;
+      if (root.dataset.view !== 'empty') say(texts.noVideos, 'warn');
+      return;
+    }
+    const group = state.draft?.log.group ?? state.uploads.at(-1)?.group;
+    const nextGroup = next?.draft?.log.group ?? next?.uploads.at(-1)?.group;
+    const sameReview = !!group && group === nextGroup && (reloadAfterSplit || sameFolder);
+    folderHandle = handle;
+    archived = null;
+    // Names that repeat across subfolders are left out (they cannot be deleted safely, see uniqueDirs).
+    dirs = uniqueDirs(found);
+    place = 'folder';
+    store = target;
+    diskCaptures = disk ?? null;
+    saveWarned = false;
+    if (!keepMemory) {
+      await show(next ?? emptyState(), true, {
+        start: found.length ? start : undefined,
+        attached: found.length > 0 || !!saved,
+        sameReview,
       });
-      await loadFiles(found.map((v) => v.file));
-    } finally {
-      loadingFolder = false;
+    }
+    await loadFiles(found.map((v) => v.file));
+    if (start) {
+      for (const button of reopenButtons) button.hidden = true;
+      await browser?.saveFolder(handle).catch(() => {});
     }
   }
 
   async function chooseFolder() {
-    // Mid-upload the page is sending this folder's review, mid-split moving its clips: another folder would take over.
-    if (busy() || loadingFolder) return;
+    if (busy()) return;
+    const start = startReview();
     try {
-      const handle = await pickFolder();
-      if (busy() || loadingFolder) return;
-      void browser?.saveFolder(handle).catch(() => {});
-      for (const button of reopenButtons) button.hidden = true;
-      await loadFolder(handle);
-    } catch (e) {
-      if ((e as DOMException).name !== 'AbortError') console.error(e);
+      // The native picker must be invoked inside the original click.
+      const picked = pickFolder();
+      await changeDestination(async () => loadFolder(await picked, start));
+    } catch (error) {
+      if ((error as DOMException).name !== 'AbortError') console.error(error);
     }
   }
 
-  async function reopen() {
-    if (busy() || loadingFolder) return;
-    const handle = await browser?.folder();
-    if (!handle || busy() || loadingFolder) return;
-    if ((await canRead(handle, true)) && !busy() && !loadingFolder) {
-      for (const button of reopenButtons) button.hidden = true;
-      await loadFolder(handle);
-    }
+  function reopen() {
+    const start = startReview();
+    return changeDestination(async () => {
+      const handle = await browser?.folder();
+      if (handle && (await canRead(handle, true))) await loadFolder(handle, start);
+    });
   }
 
-  /** On load: the remembered folder if it can be read without asking; otherwise the browser's work and a reopen button. */
-  async function restore() {
-    // The reviewer may have opened clips before IndexedDB answered: that choice stands.
-    if (!browser || place !== 'none') return;
-    const handle = canPickFolder() ? await browser.folder() : undefined;
-    const readable = handle && (await canRead(handle, false));
-    if (place !== 'none' || loadingFolder) return;
-    if (readable) return loadFolder(handle, false, false);
+  async function loadPickedFiles(files: File[], start: ReviewStart) {
+    if (!files.length) return;
+    // A file chooser opened before startup finished still gets to select the destination.
+    if (restoringFolder) await restoringFolder;
+    await changeDestination(async () => {
+      folderHandle = null;
+      dirs = new Map();
+      archived = null;
+      await useBrowser(start);
+      await loadFiles(files);
+      await browser?.rememberFilePick().catch(() => {});
+    });
+  }
+
+  /** On load: the remembered folder if readable without asking, otherwise the browser's work. */
+  async function restore(s: ReviewStore) {
+    const [handle, lastPickWasFiles] = await Promise.all([
+      canPickFolder() ? s.folder() : undefined,
+      s.lastPickWasFiles(),
+    ]);
+    const readable = handle && !lastPickWasFiles && (await canRead(handle, false));
+    while (destinationLoad) await destinationLoad;
+    if (place !== 'none') return;
+    if (readable) {
+      restoringFolder = changeDestination(() => loadFolder(handle));
+      try {
+        await restoringFolder;
+      } finally {
+        restoringFolder = undefined;
+      }
+      return;
+    }
     await useBrowser();
-    if (!handle) return;
+    if (!handle || busy() || folderHandle || archived) return;
     for (const button of reopenButtons) {
       button.textContent = format(texts.reopen, { name: handle.name });
       button.hidden = false;
@@ -1579,7 +1674,7 @@ export function init(root: HTMLElement): void {
   async function split() {
     const day = folderHandle;
     const dayStore = store;
-    if (busy() || loadingFolder || !day || !dayStore || place !== 'folder' || archived) return;
+    if (busy() || !day || !(dayStore instanceof FolderStore) || archived) return;
     if (splitWaits()) return say(texts.splitWaitUpload, 'warn');
     const resuming = resumingSplit(state);
     let handle: FileSystemDirectoryHandle | null;
@@ -1597,7 +1692,7 @@ export function init(root: HTMLElement): void {
       if ((e as DOMException).name !== 'AbortError') console.error(e);
       return;
     }
-    if (busy() || loadingFolder || folderHandle !== day || store !== dayStore) return;
+    if (busy() || folderHandle !== day || store !== dayStore) return;
     const archive = handle;
     if (!resuming && !archiveHandle) keepArchive(archive);
     const planned = splitItems();
@@ -1617,7 +1712,7 @@ export function init(root: HTMLElement): void {
         }),
       confirm: texts.splitYes,
     });
-    if (!yes || busy() || loadingFolder || folderHandle !== day || store !== dayStore) return;
+    if (!yes || busy() || folderHandle !== day || store !== dayStore) return;
     if (splitWaits()) return say(texts.splitWaitUpload, 'warn');
     // A capture can finish saving while the confirmation is open.
     const items = splitItems();
@@ -1636,7 +1731,7 @@ export function init(root: HTMLElement): void {
         await browser?.saveSplitArchive(pinned.splitArchive, archive).catch(() => {});
       } catch (e) {
         console.error(e);
-        await loadFolder(day, true);
+        await loadFolder(day, undefined, true);
         return say(texts.saveFailed, 'error', true);
       }
       const result = await runSplit({
@@ -1645,7 +1740,7 @@ export function init(root: HTMLElement): void {
         archive,
         items,
         state,
-        reviewDay: reviewDay(state, dateInput.value),
+        reviewDay: reviewDay(state, firstDay.value),
         // Straight to the folder, not through persist(), which swallows a failed write: the run has to see it.
         save: async (next) => {
           state = next;
@@ -1655,12 +1750,12 @@ export function init(root: HTMLElement): void {
         onProgress: (i, n) => say(format(texts.splitProgress, { i, n }), 'ok', true),
       });
       // Moved clips leave the list; with .analysis/ archived, what is left starts a fresh review.
-      await loadFolder(day, true);
+      await loadFolder(day, undefined, true);
       splitMessage(result, archive);
     } catch (e) {
       console.error(e);
       say(texts.splitArchiveFailed, 'error', true);
-      await loadFolder(day, true).catch((err) => console.error(err));
+      await loadFolder(day, undefined, true).catch((err) => console.error(err));
     } finally {
       splitting = false;
       lock(false);
@@ -1703,7 +1798,7 @@ export function init(root: HTMLElement): void {
 
   /** «Abrir una revisión»: the archive folder (picked the first time, else its permission asked), then its reviews. */
   async function openArchived() {
-    if (busy() || loadingFolder) return;
+    if (busy()) return;
     try {
       if (!archiveHandle) keepArchive(await pickArchive());
       else if (!(await canRead(archiveHandle, true))) return say(texts.splitDenied, 'warn');
@@ -1755,13 +1850,12 @@ export function init(root: HTMLElement): void {
   }
 
   /** Opens an archived review: its work stays in its analisis folder, its clips come from wherever the split put them. */
-  async function openArchivedReview(review: ArchivedReview) {
+  function openArchivedReview(review: ArchivedReview) {
     archivedDialog.close();
     const archive = archiveHandle;
     // A folder still loading would take over halfway (its state shown with this review's store, or the reverse).
-    if (busy() || loadingFolder || !archive) return;
-    loadingFolder = true;
-    try {
+    if (!archive) return;
+    return changeDestination(async () => {
       let found: File[];
       let missing: number;
       try {
@@ -1774,14 +1868,17 @@ export function init(root: HTMLElement): void {
       const folder = new FolderStore(review.dir, []);
       // Media that refuses writes: the work goes to the browser, as for a day folder (said with the rest, below).
       const readOnly = !(await folder.writable());
-      if (busy()) return;
+      const fallback = await folderFallback(review.dir, readOnly);
+      const saved = await fallback?.state().catch(() => undefined);
+      const inBrowser = readOnly || !!saved;
       folderHandle = null;
       dirs = new Map();
-      archived = { label: `${review.day}/${review.folder}` };
+      archived = { day: review.day, label: `${review.day}/${review.folder}` };
       place = 'folder';
-      store = readOnly ? browser : folder;
+      store = inBrowser ? fallback : folder;
+      diskCaptures = inBrowser ? folder : null;
       saveWarned = false;
-      await show(structuredClone(review.state), true, { archiveDay: review.day });
+      await show(structuredClone(saved ?? review.state), true, { archiveDay: review.day });
       await loadFiles(found);
       const text = [
         format(texts.archivedOpened, { date: dayMonth(review.day), archive: archive.name }),
@@ -1789,9 +1886,7 @@ export function init(root: HTMLElement): void {
         readOnly ? texts.folderReadOnly : '',
       ];
       say(text.filter(Boolean).join(' '), readOnly ? 'warn' : 'ok', true);
-    } finally {
-      loadingFolder = false;
-    }
+    });
   }
 
   // --- Immersive: only the picture, the tools and the controls ---
@@ -2126,19 +2221,20 @@ export function init(root: HTMLElement): void {
     })
     .catch((e) => console.warn('Review: could not load the avatars', e));
 
-  // A disabled select takes no taps, so the label says why it is locked.
+  // The disabled date's label still takes a tap and says why it is locked.
   field.addEventListener('click', () => {
     if (state.draft && !busy()) say(texts.sessionLocked, 'warn');
   });
 
-  filesInput.addEventListener('change', (e) => {
-    const input = e.target as HTMLInputElement;
-    const files = [...(input.files ?? [])];
-    if (busy() || loadingFolder || !files.length) return;
-    folderHandle = null;
-    dirs = new Map();
-    archived = null;
-    void useBrowser({ pickedVideos: true }).then(() => loadFiles(files));
+  let fileStart: ReviewStart | undefined;
+  filesInput.addEventListener('click', () => { fileStart = startReview(); });
+  filesInput.addEventListener('cancel', () => { fileStart = undefined; });
+  filesInput.addEventListener('change', () => {
+    const files = [...(filesInput.files ?? [])];
+    const start = fileStart ?? startReview();
+    fileStart = undefined;
+    filesInput.value = '';
+    void loadPickedFiles(files, start);
   });
 
   // Drop video files on the picture.
@@ -2152,11 +2248,7 @@ export function init(root: HTMLElement): void {
     e.preventDefault();
     viewer.removeAttribute('data-dragging');
     const dropped = [...(e.dataTransfer?.files ?? [])].filter((file) => isVideo(file.name));
-    if (busy() || loadingFolder || !dropped.length) return;
-    folderHandle = null;
-    dirs = new Map();
-    archived = null;
-    void useBrowser({ pickedVideos: true }).then(() => loadFiles(dropped));
+    void loadPickedFiles(dropped, startReview());
   });
 
   // A tap outside puts away the recording popover and, on a phone, the clip drawer.
@@ -2330,7 +2422,7 @@ export function init(root: HTMLElement): void {
 
   addEventListener('beforeunload', (e) => {
     // Leaving stops an upload or a split halfway.
-    if (busy()) e.preventDefault();
+    if (uploading || splitting) e.preventDefault();
   });
 
   new MutationObserver(paintList).observe(root, { attributes: true, attributeFilter: ['data-list', 'data-has-clips'] });
@@ -2366,13 +2458,6 @@ export function init(root: HTMLElement): void {
 
   // --- Startup ---
 
-  dateInput.value = firstDay.value;
-  // A cleared date field goes back to today: the review and the audio need a date for their file names.
-  dateInput.addEventListener('change', () => {
-    if (!dateInput.value) dateInput.value = todayIn(timeZone);
-    firstDay.value = dateInput.value;
-    sessionListeners.forEach((listener) => listener());
-  });
   if (!canPickFolder()) {
     $('[data-action="pick-folder"]').hidden = true;
     $('[data-pick-files]').hidden = false;
@@ -2406,16 +2491,18 @@ export function init(root: HTMLElement): void {
     },
   });
   if (account) loadGoogle().catch(() => {});
-  openReviewStore()
-    .then(async (s) => {
-      browser = s;
-      // One picked on this visit before the browser answered stands.
-      archiveHandle ??= (await s.archive().catch(() => undefined)) ?? null;
-      paintSplit();
-      return restore();
-    })
-    .catch((e) => {
-      console.error(e);
-      browser = null;
-    });
+  const browserReady = openReviewStore().then((s) => {
+    browser = s;
+    return s;
+  }).catch((error) => {
+    console.error(error);
+    return null;
+  });
+  void browserReady.then(async (s) => {
+    if (!s) return;
+    const previousArchive = await s.archive().catch(() => undefined);
+    archiveHandle ??= previousArchive ?? null;
+    paintSplit();
+    await restore(s);
+  }).catch((error) => console.error(error));
 }

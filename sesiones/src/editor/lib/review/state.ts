@@ -4,7 +4,7 @@
  * Pure: every change returns a new state.
  */
 import type { Footage } from '../footage';
-import type { ClipTags, ReviewEvent, ReviewLog } from './log';
+import { reviewName, type ClipTags, type ReviewEvent, type ReviewLog } from './log';
 
 export type CaptureEvent = Extract<ReviewEvent, { type: 'capture' }>;
 
@@ -78,10 +78,17 @@ export function formForReview(state: FolderState, fallback: Footage[]) {
     return { cards: structuredClone(record.footage), incomplete: false };
   }
   if (record) {
-    const first = { ...fallback[0], date: record.talkDate, spot: undefined, surfers: [] };
+    const first = { ...fallback[0], date: record.talkDate || fallback[0].date, spot: undefined, surfers: [] };
     return { cards: [first], incomplete: Boolean(state.draft) };
   }
   return { cards: structuredClone(fallback), incomplete: false };
+}
+
+/** Edited JSON needs a new resumable upload. Completed captures can still be reused. */
+export function withFootage(draft: Draft, footage: Footage[]): Draft {
+  const sessions = { ...draft.sessions };
+  delete sessions[reviewName(draft.log.group)];
+  return { ...draft, log: { ...draft.log, footage }, sessions };
 }
 
 export function hasTags(tags: ClipTags): boolean {
@@ -171,7 +178,11 @@ export function afterDiscard(state: FolderState): FolderState {
 
 /** Whether there is anything worth keeping. */
 export function hasWork(state: FolderState): boolean {
-  return !!state.draft?.log.events.length || Object.keys(state.clips).length > 0 || state.uploads.length > 0;
+  return hasDraftWork(state.draft) || Object.keys(state.clips).length > 0 || state.uploads.length > 0;
+}
+
+function hasDraftWork(draft: Draft | null): boolean {
+  return !!(draft?.log.events.length || draft?.log.footage?.length);
 }
 
 /** The state from an old browser draft. A draft older than tags gets them from its captures' surfers. */
@@ -188,7 +199,7 @@ export function fromDraft(old: LegacyDraft): FolderState {
   return {
     version: 1,
     clips: Object.fromEntries(Object.entries(tags).filter(([, t]) => hasTags(t))),
-    draft: draft.log.events.length ? draft : null,
+    draft: hasDraftWork(draft) ? draft : null,
     uploads: [],
   };
 }
