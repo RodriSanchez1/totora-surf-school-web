@@ -8,7 +8,7 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 
 #### editor-simple · One place to start a review (session + videos together)
 - stage: planned
-- turn: night
+- turn: day
 - base: feat/editor-simple
 - branch: feat/editor-simple
 - spec: docs/superpowers/specs/2026-12-11-editor-one-start-design.md
@@ -148,3 +148,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-12 03:04 · editor-simple · night: Completed and checked off the Task 4 tour unit for the host commit. “Empezá acá” highlights the start card, and Más and ? share replay with focus returning to Más when needed. Astro check, all 425 tests, the build, DOM smoke checks, and independent Codex review ran successfully. Chromium launch was blocked and automatic approval rejected escalation, so native chooser verification and screenshots remain pending. The overall stage remains planned.
 - 2026-12-12 10:57 · editor-11 · owner: clip is in C:\Users\rodri\Videos\totora; Venegas has an old PC, model unknown. Probed: HEVC 8-bit 4K30 ~90 Mbps, so an old PC likely can't play it in Chrome. Asked for the drone model
 - 2026-12-12 10:59 · landing-checks · owner merged PR #25 (f188a99); done, handoff env-guardrails removed
+- 2026-12-12 11:06 · editor-simple · day thread takes Task 5 (real browser check, screenshots, final review, PR); turn: day
