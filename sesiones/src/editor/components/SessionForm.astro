@@ -1,0 +1,44 @@
+---
+import { t, type Lang } from '../i18n';
+import type { SeedStudent } from '../lib/roster/roster';
+import FootageCard from './FootageCard.astro';
+
+interface Props {
+  lang: Lang;
+  spots: string[];
+  surfers: SeedStudent[];
+}
+
+const { lang, spots, surfers } = Astro.props;
+---
+
+<fieldset class="footage" data-footage>
+  <legend>{t(lang, 'footage.title')}</legend>
+  <p class="help">{t(lang, 'footage.help')}</p>
+  <div data-footage-cards>
+    <FootageCard lang={lang} spots={spots} surfers={surfers} time="morning" />
+  </div>
+  <button type="button" class="btn" data-action="add-footage">
+    + {t(lang, 'footage.add')}
+  </button>
+  <template data-footage-template>
+    <FootageCard lang={lang} spots={spots} surfers={surfers} time="morning" removable />
+  </template>
+</fieldset>
+
+<style>
+  .footage {
+    border: 0;
+    padding: 0;
+    margin: var(--s-4) 0;
+    min-width: 0;
+  }
+  legend {
+    font: 15px var(--font-head);
+    padding: 0;
+  }
+  .help {
+    font-size: 14px;
+    color: var(--c-muted);
+  }
+</style>

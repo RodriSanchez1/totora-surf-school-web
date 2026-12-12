@@ -13,6 +13,7 @@ export interface Picker {
   set(ids: string[]): void;
   setDisabled(disabled: boolean): void;
   focus(): void;
+  dispose(): void;
 }
 
 export interface PickerOptions {
@@ -219,7 +220,7 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
     if (pick) toggle(pick.dataset.student!);
   });
 
-  o.roster.onChange(render);
+  const unsubscribe = o.roster.onChange(render);
   import('./avatar')
     .then((m) => {
       avatarUrl = m.avatarUrl;
@@ -236,12 +237,19 @@ export function initPicker(el: HTMLElement, o: PickerOptions): Picker {
       render();
     },
     setDisabled(next) {
+      if (next === disabled) return;
+      if (next) sets++;
       disabled = next;
       query.disabled = next;
       addButton.disabled = next;
       render();
     },
     focus: () => query.focus(),
+    dispose() {
+      sets++;
+      unsubscribe();
+      pickers.delete(el);
+    },
   };
   pickers.set(el, picker);
   render();

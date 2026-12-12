@@ -241,7 +241,8 @@ const es = {
   'footage.spotChoose': 'Elegí…',
   'footage.spotOther': 'Otro…',
   'footage.spotOtherPlaceholder': '¿Dónde?',
-  'footage.surfers': 'En el agua',
+  'footage.surfers': '¿Quién estuvo en el agua?',
+  'footage.surfersHelp': 'Así aparecen primero cuando etiquetás.',
   'footage.add': 'Agregar otra sesión',
   'footage.remove': 'Quitar esta sesión',
 } as const;

@@ -1,8 +1,7 @@
 ---
 /**
  * One surf session of the footage form: day, time of day, spot and who was in the water.
- * Used only inside AudioUploader (it shows up in /design/ through it).
- * The client logic that reads it is in src/editor/lib/audio/page.ts.
+ * Rendered by SessionForm. Its client logic is in src/editor/lib/session-form.ts.
  */
 import { OTHER_SPOT, TIMES_OF_DAY, type TimeOfDay } from '../lib/footage';
 import { t, type Lang } from '../i18n';
@@ -61,6 +60,7 @@ const { lang, spots, surfers, time, removable } = Astro.props;
   </label>
   <div class="field">
     <span>{t(lang, 'footage.surfers')}</span>
+    <span class="help">{t(lang, 'footage.surfersHelp')}</span>
     <StudentPicker lang={lang} students={surfers} avatarFiles={surfers.map((s) => s.id)} />
   </div>
   {
@@ -105,6 +105,11 @@ const { lang, spots, surfers, time, removable } = Astro.props;
   .remove {
     justify-self: start;
     padding: var(--s-2) var(--s-3);
+    color: var(--c-danger);
     font-size: 13px;
+  }
+  .help {
+    color: var(--c-muted);
+    font: 14px var(--font-body);
   }
 </style>
