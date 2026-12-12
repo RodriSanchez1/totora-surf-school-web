@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../../../components/BaseLayout.astro';
+import demo from '../../../data/editor-demo.json';
+import ReviewStart from '../../../editor/components/ReviewStart.astro';
+import { t } from '../../../editor/i18n';
+import type { SeedStudent } from '../../../editor/lib/roster/roster';
+---
+
+<BaseLayout title={t('es', 'review.newReview')} lang="es" langSwitch={false}>
+  <div class="proposal">
+    <ReviewStart lang="es" timeZone="UTC" spots={demo.spots} surfers={demo.students as SeedStudent[]} demoFolder={demo.folder} />
+  </div>
+</BaseLayout>
+
+<style>
+  .proposal {
+    display: grid;
+    justify-items: center;
+    padding: var(--s-4);
+  }
+</style>

@@ -55,11 +55,12 @@ describe('locate', () => {
   });
   it('takes the first target on screen', () => {
     const folder = step('folder');
-    expect(locate(folder, false, only('[data-state="empty"] .card', '.bar > [data-action="pick-folder"]'))?.selector).toBe(
-      '[data-state="empty"] .card',
+    const startPick = '[data-review-start] [data-action="pick"]';
+    expect(locate(folder, false, only(startPick, '.bar > [data-action="pick-folder"]'))?.selector).toBe(
+      startPick,
     );
-    expect(locate(folder, false, only('[data-action="reopen"]', '[data-state="empty"] .card'))?.selector).toBe(
-      '[data-action="reopen"]',
+    expect(locate(folder, false, only('[data-review-start] [data-action="reopen"]', startPick))?.selector).toBe(
+      '[data-review-start] [data-action="reopen"]',
     );
     expect(locate(folder, false, only('.bar > [data-pick-files]'))?.selector).toBe('.bar > [data-pick-files]');
   });

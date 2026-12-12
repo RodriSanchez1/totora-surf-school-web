@@ -11,7 +11,7 @@ import type { Texts } from '../lib/review/page';
 import type { SeedStudent } from '../lib/roster/roster';
 import type { RosterConfig } from '../lib/roster/sync';
 import AudioUploader from './AudioUploader.astro';
-import SessionForm from './SessionForm.astro';
+import ReviewStart from './ReviewStart.astro';
 import Avatar from './Avatar.astro';
 import StudentPicker from './StudentPicker.astro';
 import ReviewKeys from './ReviewKeys.astro';
@@ -262,7 +262,7 @@ const demoClips = [
       )
     }
 
-    <div class="record-pop" id="record-pop" data-record-pop role="group" aria-labelledby="record-title">
+    <div class="record-pop" id="record-pop" data-record-pop role="group" aria-labelledby="record-title" tabindex="-1">
       <p class="record-title" id="record-title">{t(lang, 'review.recordTitle')}</p>
       <p class="help">{t(lang, 'review.recordHelp')}</p>
       {!demo && <AudioUploader lang={lang} timeZone={timeZone} audio={audio} embedded />}
@@ -334,7 +334,6 @@ const demoClips = [
       type="button"
       class="btn drawer-pick"
       data-action="pick"
-      data-label-folder={t(lang, 'review.pickFolder')}
       data-label-files={t(lang, 'review.pickFiles')}
     >
       📁 <span data-pick-label>{t(lang, 'review.pickFolder')}</span>
@@ -442,20 +441,7 @@ const demoClips = [
     </div>
 
     <div class="state" data-state="empty">
-      <div class="card prose">
-        <p>{t(lang, 'review.empty')}</p>
-        {!demo && <SessionForm lang={lang} spots={spots} surfers={surfers} />}
-        <p class="warn-text" data-empty-note hidden></p>
-        <button
-          type="button"
-          class="btn primary"
-          data-action="pick"
-          data-label-folder={t(lang, 'review.pickFolder')}
-          data-label-files={t(lang, 'review.pickFiles')}
-        >
-          📁 <span data-pick-label>{t(lang, 'review.pickFolder')}</span>
-        </button>
-      </div>
+      {!demo && <ReviewStart lang={lang} timeZone={timeZone} spots={spots} surfers={surfers} />}
     </div>
     <div class="state loading" data-state="loading" role="status">
       <span class="spinner" aria-hidden="true"></span>
@@ -820,6 +806,9 @@ const demoClips = [
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  [data-view='empty'] .bar > :is(.reopen, [data-action='open-archived']) {
+    display: none;
+  }
   .spacer {
     flex: 1;
   }
@@ -944,7 +933,7 @@ const demoClips = [
     }
   }
   /* One card at a time: while the tour's welcome is open, the empty-state card waits under it. */
-  [data-tour-step='welcome'] [data-state='empty'] .card {
+  [data-tour-step='welcome'] :global([data-review-start]) {
     visibility: hidden;
   }
   .finish-short {
@@ -1444,11 +1433,7 @@ const demoClips = [
   [data-state='empty'] {
     overflow: auto;
     align-items: safe center;
-  }
-  [data-state='empty'] :global([data-footage]) {
-    text-align: start;
-    min-width: 0;
-    max-width: 100%;
+    grid-template-columns: minmax(0, 1fr);
   }
   [data-view='loading'] [data-state='loading'] {
     display: flex;
@@ -1462,15 +1447,6 @@ const demoClips = [
   }
   .card p {
     margin: 0;
-  }
-  .warn-text {
-    font-weight: 700;
-    color: var(--c-ink);
-  }
-  .warn-text::before {
-    content: '⚠ ';
-    content: '⚠ ' / '';
-    color: var(--c-danger);
   }
   .state.loading {
     flex-direction: column;

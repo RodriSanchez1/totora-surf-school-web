@@ -56,8 +56,9 @@ export const STEPS: Step[] = [
     id: 'folder',
     flag: 'intro',
     targets: [
-      '[data-action="reopen"]',
-      '[data-state="empty"] .card',
+      '[data-review-start] [data-action="reopen"]',
+      '.bar > [data-action="reopen"]',
+      '[data-review-start] [data-action="pick"]',
       '.bar > [data-action="pick-folder"]',
       '.bar > [data-pick-files]',
     ],

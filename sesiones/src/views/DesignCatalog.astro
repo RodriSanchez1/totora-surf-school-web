@@ -5,12 +5,14 @@
  * Demo students use the avatars in public/avatars/demo-*.svg (made up, not real people).
  */
 import SiteHeader from '../components/SiteHeader.astro';
+import demo from '../data/editor-demo.json';
 import AudioUploader from '../editor/components/AudioUploader.astro';
 import Avatar from '../editor/components/Avatar.astro';
 import ArchivedReviews from '../editor/components/ArchivedReviews.astro';
 import ConfirmDialog from '../editor/components/ConfirmDialog.astro';
 import StudentPicker from '../editor/components/StudentPicker.astro';
 import ReviewKeys from '../editor/components/ReviewKeys.astro';
+import ReviewStart from '../editor/components/ReviewStart.astro';
 import ToolIcon from '../editor/components/ToolIcon.astro';
 import TourOverlay from '../editor/components/TourOverlay.astro';
 import VideoReview from '../editor/components/VideoReview.astro';
@@ -43,12 +45,8 @@ const shadows = ['--shadow', '--shadow-hover', '--shadow-press'];
 
 const audioStates = ['login', 'ready', 'recording', 'cut', 'uploading', 'done', 'error'] as const;
 const audioDemo = { driveFolder: 'demo', googleClientId: 'demo.apps.googleusercontent.com', contact: 'el organizador' };
-const demoSpots = ['Playa A', 'Playa B'];
-const demoStudents: SeedStudent[] = [
-  { id: 'demo-ana', name: 'Ana', color: 'sky' },
-  { id: 'demo-leo', name: 'Leo', color: 'green' },
-  { id: 'demo-mara', name: 'Mara', color: 'pink' },
-];
+const { spots: demoSpots, folder: demoFolder } = demo;
+const demoStudents = demo.students as SeedStudent[];
 const FIRST = ['Ana', 'Beto', 'Caro', 'Dani', 'Eli', 'Fede', 'Gabi', 'Hugo', 'Inés', 'Juan'];
 const LAST = ['Álvarez', 'Benítez', 'Castro', 'Díaz', 'Espino', 'Flores', 'Gómez', 'Herrera', 'Ibarra', 'Jiménez'];
 const manyStudents: SeedStudent[] = Array.from({ length: 100 }, (_, i) => ({
@@ -275,6 +273,9 @@ const fmt = (r: number) => r.toFixed(2);
     }
     <p class="state">not configured</p>
     <AudioUploader lang="es" timeZone="UTC" />
+
+    <h2 class="section-title">ReviewStart</h2>
+    <ReviewStart lang="es" timeZone="UTC" spots={demoSpots} surfers={demoStudents} demoFolder={demoFolder} />
 
     <h2 class="section-title">VideoReview</h2>
     <p class="state">the editor screen in a fixed-height frame: clip open, arrow tool, recording audio, the clip tags open</p>

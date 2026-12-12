@@ -257,8 +257,8 @@ export function init(root: HTMLElement): void {
   const landscape = matchMedia('(orientation: landscape) and (max-height: 500px)');
   const sketchCanvas = $<HTMLCanvasElement>('[data-sketch]');
   const sketch = new Sketch(sketchCanvas);
-  /** The bar's archive buttons; the archived-review dialog has a second «change folder» of its own. */
-  const openArchivedButton = $<HTMLButtonElement>('[data-action="open-archived"]');
+  const openArchivedButtons = root.querySelectorAll<HTMLButtonElement>('[data-action="open-archived"]');
+  const reopenButtons = root.querySelectorAll<HTMLButtonElement>('[data-action="reopen"]');
   const splitButton = $<HTMLButtonElement>('[data-action="split"]');
   const changeArchiveButton = $<HTMLButtonElement>('.bar-archive[data-action="change-archive"]');
   const splitWhy = $('[data-split-why]');
@@ -538,7 +538,7 @@ export function init(root: HTMLElement): void {
   /** The archive buttons (only where a folder can be picked) and the note on a clip that was already split. */
   function paintSplit() {
     const can = canPickFolder();
-    openArchivedButton.hidden = !can;
+    for (const button of openArchivedButtons) button.hidden = !can;
     changeArchiveButton.hidden = !(can && archiveHandle);
     splitButton.hidden = !(can && place === 'folder' && folderHandle && !archived && hasSplitWork(splitItems()));
     const waits = splitWaits();
@@ -1516,7 +1516,7 @@ export function init(root: HTMLElement): void {
       const handle = await pickFolder();
       if (busy() || loadingFolder) return;
       void browser?.saveFolder(handle).catch(() => {});
-      $('[data-action="reopen"]').hidden = true;
+      for (const button of reopenButtons) button.hidden = true;
       await loadFolder(handle);
     } catch (e) {
       if ((e as DOMException).name !== 'AbortError') console.error(e);
@@ -1528,7 +1528,7 @@ export function init(root: HTMLElement): void {
     const handle = await browser?.folder();
     if (!handle || busy() || loadingFolder) return;
     if ((await canRead(handle, true)) && !busy() && !loadingFolder) {
-      $('[data-action="reopen"]').hidden = true;
+      for (const button of reopenButtons) button.hidden = true;
       await loadFolder(handle);
     }
   }
@@ -1543,9 +1543,10 @@ export function init(root: HTMLElement): void {
     if (readable) return loadFolder(handle, false, false);
     await useBrowser();
     if (!handle) return;
-    const button = $('[data-action="reopen"]');
-    button.textContent = format(texts.reopen, { name: handle.name });
-    button.hidden = false;
+    for (const button of reopenButtons) {
+      button.textContent = format(texts.reopen, { name: handle.name });
+      button.hidden = false;
+    }
   }
 
   // --- Split and archive ---
@@ -1964,12 +1965,13 @@ export function init(root: HTMLElement): void {
   });
 
   const recordPop = $('[data-record-pop]');
-  const recordToggle = $('[data-action="toggle-record"]');
+  const recordToggles = root.querySelectorAll<HTMLElement>('[data-action="toggle-record"]');
+  let recordOpener: HTMLElement | undefined;
   const listToggle = $('[data-action="toggle-list"]');
 
   function setRecord(open: boolean) {
     root.dataset.record = open ? 'open' : 'closed';
-    recordToggle.setAttribute('aria-expanded', String(open));
+    for (const toggle of recordToggles) toggle.setAttribute('aria-expanded', String(open));
   }
 
   /** The toggle says whether the clip list is showing (the CSS decides that, so it is read back). */
@@ -2005,11 +2007,15 @@ export function init(root: HTMLElement): void {
       root.dataset.list = getComputedStyle(clipsPanel).display === 'none' ? 'open' : 'closed';
     },
     keys: () => keysDialog?.showModal(),
-    'toggle-record': () => {
+    'toggle-record': (button) => {
       const open = root.dataset.record !== 'open';
       setRecord(open);
       // The popover is after other buttons in the tab order: the focus goes into it.
-      if (open) focusFirstIn(recordPop);
+      if (open) {
+        recordOpener = button;
+        focusFirstIn(recordPop);
+        if (!recordPop.contains(document.activeElement)) recordPop.focus();
+      }
     },
     pick: () => (canPickFolder() ? void chooseFolder() : filesInput.click()),
     'next-clip': () => nextClip(),
@@ -2227,7 +2233,8 @@ export function init(root: HTMLElement): void {
     // Escape puts away the recording popover, then the clip drawer, and gives the focus back to their buttons.
     if (e.key === 'Escape' && root.dataset.record === 'open') {
       setRecord(false);
-      recordToggle.focus();
+      const opener = recordOpener?.getClientRects().length ? recordOpener : recordToggles[0];
+      opener?.focus();
       return;
     }
     if (e.key === 'Escape' && compact.matches && root.dataset.list === 'open' && root.dataset.hasClips === 'true') {
@@ -2369,7 +2376,9 @@ export function init(root: HTMLElement): void {
   if (!canPickFolder()) {
     $('[data-action="pick-folder"]').hidden = true;
     $('[data-pick-files]').hidden = false;
-    for (const el of root.querySelectorAll('[data-pick-label]')) el.textContent = $('[data-action="pick"]').dataset.labelFiles!;
+    for (const button of root.querySelectorAll<HTMLElement>('[data-label-files]')) {
+      button.querySelector('[data-pick-label]')!.textContent = button.dataset.labelFiles!;
+    }
   }
   setView('empty');
   setTags(false);

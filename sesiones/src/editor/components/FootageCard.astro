@@ -13,17 +13,18 @@ interface Props {
   spots: string[];
   surfers: SeedStudent[];
   time: TimeOfDay;
+  date?: string;
   removable?: boolean;
 }
 
-const { lang, spots, surfers, time, removable } = Astro.props;
+const { lang, spots, surfers, time, date, removable } = Astro.props;
 ---
 
 <div class="footage-card" data-footage-card>
   <div class="row">
     <label class="field">
       {t(lang, 'footage.date')}
-      <input type="date" data-footage-date required />
+      <input type="date" data-footage-date value={date} required />
     </label>
     <label class="field">
       {t(lang, 'footage.time')}

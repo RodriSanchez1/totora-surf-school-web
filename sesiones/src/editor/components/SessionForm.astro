@@ -1,5 +1,6 @@
 ---
 import { t, type Lang } from '../i18n';
+import type { Footage } from '../lib/footage';
 import type { SeedStudent } from '../lib/roster/roster';
 import FootageCard from './FootageCard.astro';
 
@@ -7,16 +8,18 @@ interface Props {
   lang: Lang;
   spots: string[];
   surfers: SeedStudent[];
+  compact?: boolean;
+  initial?: Pick<Footage, 'date' | 'time'>;
 }
 
-const { lang, spots, surfers } = Astro.props;
+const { lang, spots, surfers, compact = false, initial } = Astro.props;
 ---
 
-<fieldset class="footage" data-footage>
-  <legend>{t(lang, 'footage.title')}</legend>
-  <p class="help">{t(lang, 'footage.help')}</p>
+<fieldset class:list={['footage', { compact }]} data-footage>
+  <legend class:list={{ 'visually-hidden': compact }}>{t(lang, 'footage.title')}</legend>
+  {!compact && <p class="help">{t(lang, 'footage.help')}</p>}
   <div data-footage-cards>
-    <FootageCard lang={lang} spots={spots} surfers={surfers} time="morning" />
+    <FootageCard lang={lang} spots={spots} surfers={surfers} date={initial?.date} time={initial?.time ?? 'morning'} />
   </div>
   <button type="button" class="btn" data-action="add-footage">
     + {t(lang, 'footage.add')}
@@ -32,6 +35,9 @@ const { lang, spots, surfers } = Astro.props;
     padding: 0;
     margin: var(--s-4) 0;
     min-width: 0;
+  }
+  .footage.compact {
+    margin: 0;
   }
   legend {
     font: 15px var(--font-head);
