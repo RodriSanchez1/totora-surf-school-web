@@ -7,13 +7,14 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### editor
 
 #### editor-simple · One place to start a review (session + videos together)
-- stage: planned
+- stage: pr-open
 - turn: day
-- base: feat/editor-simple
+- pr: #27
+- base: feat/editor-7
 - branch: feat/editor-simple
 - spec: docs/superpowers/specs/2026-12-11-editor-one-start-design.md
 - plan: docs/superpowers/plans/2026-12-11-editor-one-start.md
-- question: Open the PR against feat/editor-7 while #24 is open, against main once it is merged. Design calls made without the owner; PR needs screenshots (owner checks if the sandbox has no browser).
+- question: Owner reviews PR #27 (before/after screenshots inside) and does its "Owner checks" on Diego's devices. Merge #24 first, then move #27's base to main.
 - worktree: .claude/worktrees/editor-simple
 
 #### editor-7 · Split clips by student and archive the review
@@ -52,6 +53,14 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - issue: #10
 
 ### env
+
+#### env-pr-screenshots · Every UI change shows its screenshots in the PR
+- stage: pr-open
+- turn: day
+- pr: #26
+- branch: docs/pr-screenshots
+- question: Owner merges PR #26 (docs only: root CLAUDE.md section + pointer in sesiones/AGENTS.md). Images go on the pr-screenshots branch, never merged.
+- worktree: .claude/worktrees/pr-screenshots
 
 #### env-ci-required · Make "CI / check" required on main (owner, GitHub settings)
 - stage: brainstorm
@@ -149,3 +158,5 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-12 10:57 · editor-11 · owner: clip is in C:\Users\rodri\Videos\totora; Venegas has an old PC, model unknown. Probed: HEVC 8-bit 4K30 ~90 Mbps, so an old PC likely can't play it in Chrome. Asked for the drone model
 - 2026-12-12 10:59 · landing-checks · owner merged PR #25 (f188a99); done, handoff env-guardrails removed
 - 2026-12-12 11:06 · editor-simple · day thread takes Task 5 (real browser check, screenshots, final review, PR); turn: day
+- 2026-12-12 15:00 · env-pr-screenshots · owner asked: every UI change shows its screenshots in the PR; rule in root CLAUDE.md, PR #26 opened (f14cf07); pr-screenshots branch created
+- 2026-12-12 15:00 · editor-simple · Task 5 in a day thread: Chromium run with a stubbed Drive (all flows, uploaded JSON carry the session), 390 px start button fixed; final review found 5 issues (new review inherited the last upload's date, day locked too early, recording, Space focus, silent archive save), all fixed and rechecked; 430 tests, build:all OK; PR #27 opened against feat/editor-7 (4ae5abb)
