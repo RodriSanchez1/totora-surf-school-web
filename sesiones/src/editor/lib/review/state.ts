@@ -71,9 +71,12 @@ export function emptyState(): FolderState {
   return { version: 1, clips: {}, draft: null, uploads: [] };
 }
 
-/** Selects editable session cards. The fallback starts with the caller's default or first setup card. */
-export function formForReview(state: FolderState, fallback: Footage[]) {
-  const record = state.draft ? state.draft.log : state.uploads.at(-1);
+/**
+ * Selects editable session cards. A draft keeps its own; a new review starts from the fallback (the start card
+ * or today's defaults). Only an archived review (`archive`) shows the session of its last upload.
+ */
+export function formForReview(state: FolderState, fallback: Footage[], { archive = false }: { archive?: boolean } = {}) {
+  const record = state.draft ? state.draft.log : archive ? state.uploads.at(-1) : undefined;
   if (record?.footage?.length) {
     return { cards: structuredClone(record.footage), incomplete: false };
   }
@@ -84,11 +87,21 @@ export function formForReview(state: FolderState, fallback: Footage[]) {
   return { cards: structuredClone(fallback), incomplete: false };
 }
 
+/** The first day names the review's files, so it is fixed once the draft has an event or an uploaded part. */
+export function dayLocked(draft: Draft | null): boolean {
+  return !!draft && (draft.log.events.length > 0 || draft.uploaded.length > 0);
+}
+
 /** Edited JSON needs a new resumable upload. Completed captures can still be reused. */
 export function withFootage(draft: Draft, footage: Footage[]): Draft {
   const sessions = { ...draft.sessions };
   delete sessions[reviewName(draft.log.group)];
-  return { ...draft, log: { ...draft.log, footage }, sessions };
+  const { talkDate, group } = draft.log;
+  const day = footage[0]?.date;
+  // While nothing is named after the day, the review follows its first session's day.
+  const move = day && day !== talkDate && !dayLocked(draft) && group.startsWith(talkDate);
+  const named = move ? { talkDate: day, group: day + group.slice(talkDate.length) } : {};
+  return { ...draft, log: { ...draft.log, ...named, footage }, sessions };
 }
 
 export function hasTags(tags: ClipTags): boolean {

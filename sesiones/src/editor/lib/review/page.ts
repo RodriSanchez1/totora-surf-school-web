@@ -50,6 +50,7 @@ import {
   emptyState,
   forgetClips,
   formForReview,
+  dayLocked,
   hasWork,
   setTags as withTags,
   uploadedCaptures,
@@ -538,12 +539,15 @@ export function init(root: HTMLElement): void {
 
   function paintSession() {
     const draft = state.draft;
-    session.lock(!!draft, busy());
-    const why = draft ? texts.sessionLocked : '';
+    // A recording names its files after the day too, so the day waits until it ends.
+    const talk = root.querySelector<HTMLElement>('[data-audio]')?.dataset.state;
+    const locked = dayLocked(draft) || talk === 'recording' || talk === 'cut';
+    session.lock(locked, busy());
+    const why = locked ? texts.sessionLocked : '';
     firstDay.title = why;
     field.title = why;
-    field.toggleAttribute('data-locked', !!draft);
-    lockIcon.hidden = !draft;
+    field.toggleAttribute('data-locked', locked);
+    lockIcon.hidden = !locked;
     lockWhy.textContent = why;
     const destination = reviewAttached ? sessionPop : sessionSetup;
     if (sessionElement.parentElement !== destination) destination.append(sessionElement);
@@ -1457,7 +1461,7 @@ export function init(root: HTMLElement): void {
   function replaceSession(next: FolderState, setup?: SetupSession, archiveDay?: string) {
     const defaults = defaultCard(timeZone);
     if (archiveDay) defaults.date = archiveDay;
-    const { cards } = formForReview(next, setup?.cards ?? [defaults]);
+    const { cards } = formForReview(next, setup?.cards ?? [defaults], { archive: !!archiveDay });
     session.replace(cards);
   }
 
@@ -1468,7 +1472,8 @@ export function init(root: HTMLElement): void {
     sameReview?: boolean;
     archiveDay?: string;
   } = {}) {
-    const record = next.draft?.log ?? next.uploads.at(-1);
+    // Only a draft carries a session forward: after an upload the next review starts from the start card.
+    const record = next.draft?.log;
     const { start, attached = true, sameReview, archiveDay } = options;
     // An empty passive restore leaves the editable setup alone, even if it finished after the coach typed.
     const keepSetup = !start && !reviewAttached && !record && !archiveDay;
@@ -1932,8 +1937,10 @@ export function init(root: HTMLElement): void {
         format(texts.archivedOpened, { date: dayMonth(review.day), archive: archive.name }),
         missing === 0 ? '' : missing === 1 ? texts.archivedMissingOne : format(texts.archivedMissing, { n: missing }),
         readOnly ? texts.folderReadOnly : '',
+        // Read-only media and no browser storage either: nothing done here can be kept.
+        store ? '' : texts.saveFailed,
       ];
-      say(text.filter(Boolean).join(' '), readOnly ? 'warn' : 'ok', true);
+      say(text.filter(Boolean).join(' '), !store ? 'error' : readOnly ? 'warn' : 'ok', true);
     });
   }
 
@@ -2127,10 +2134,15 @@ export function init(root: HTMLElement): void {
     moreToggle.setAttribute('aria-expanded', String(open));
   }
 
-  function closeMoreAndFocus() {
+  /** Closes Más. A keyboard user gets the focus back on it; after a mouse click nothing keeps it, so Space plays. */
+  function closeMoreAndFocus(byPointer = false) {
     setMoreOpen(false);
-    moreToggle.focus();
+    if (byPointer) (document.activeElement as HTMLElement | null)?.blur();
+    else moreToggle.focus();
   }
+
+  /** Whether the shortcuts dialog was opened with the mouse, to decide where the focus goes when it closes. */
+  let keysByPointer = false;
 
   function paintMore() {
     keysButton.hidden = !shortcutsAvailable({
@@ -2176,12 +2188,15 @@ export function init(root: HTMLElement): void {
     'toggle-list': () => {
       root.dataset.list = getComputedStyle(clipsPanel).display === 'none' ? 'open' : 'closed';
     },
-    keys: () => keysDialog?.showModal?.(),
-    'toggle-more': () => {
+    keys: (_b, e) => {
+      keysByPointer = e.detail > 0;
+      keysDialog?.showModal?.();
+    },
+    'toggle-more': (_b, e) => {
       const open = morePop.hasAttribute('hidden');
       if (open) setRecord(false);
       setMoreOpen(open);
-      moreToggle.focus();
+      if (e.detail === 0) moreToggle.focus();
     },
     'toggle-session': () => {
       if (busy() || !reviewAttached) return;
@@ -2287,10 +2302,10 @@ export function init(root: HTMLElement): void {
     const b = (e.target as Element).closest<HTMLElement>('[data-action]');
     // The audio panel has buttons named like ours (finish, retry) and handles them itself.
     if (!b || !root.contains(b) || b.closest('[data-audio], [data-footage]')) return;
-    if (morePop.contains(b)) closeMoreAndFocus();
+    if (morePop.contains(b)) closeMoreAndFocus(e.detail > 0);
     actions[b.dataset.action!]?.(b, e);
     // A clicked button keeps the focus; the space bar would press it again instead of playing.
-    if (e.detail > 0 && b !== sessionChip && b !== moreToggle) b.blur();
+    if (e.detail > 0) b.blur();
   });
 
   for (const c of kindChips()) c.addEventListener('change', tagClip);
@@ -2314,7 +2329,7 @@ export function init(root: HTMLElement): void {
 
   // The disabled date's label still takes a tap and says why it is locked.
   field.addEventListener('click', () => {
-    if (state.draft && !busy()) say(texts.sessionLocked, 'warn');
+    if (firstDay.disabled && !busy()) say(texts.sessionLocked, 'warn');
   });
 
   let fileStart: ReviewStart | undefined;
@@ -2558,6 +2573,7 @@ export function init(root: HTMLElement): void {
     });
     const paintRecording = () => {
       root.dataset.recording = String(uploader.dataset.state === 'recording');
+      paintSession();
     };
     new MutationObserver(paintRecording).observe(uploader, { attributes: true, attributeFilter: ['data-state'] });
   }
@@ -2577,7 +2593,10 @@ export function init(root: HTMLElement): void {
     keysDialog.addEventListener('click', (e) => {
       if (e.target === keysDialog) keysDialog.close();
     });
-    keysDialog.addEventListener('close', () => moreToggle.focus());
+    keysDialog.addEventListener('close', () => {
+      if (keysByPointer) (document.activeElement as HTMLElement | null)?.blur();
+      else moreToggle.focus();
+    });
   }
 
   archivedList.addEventListener('click', (e) => {

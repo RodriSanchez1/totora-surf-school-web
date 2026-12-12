@@ -21,6 +21,7 @@ import {
   uploadedCaptures,
   withDelete,
   withFootage,
+  dayLocked,
   type FolderState,
 } from '../lib/review/state';
 
@@ -149,6 +150,7 @@ describe('formForReview', () => {
     fallback: Footage[];
     cards: Footage[];
     incomplete: boolean;
+    archive?: boolean;
   }>([
     { name: 'setup defaults before videos are open', state: emptyState(), fallback: defaults, cards: defaults, incomplete: false },
     { name: 'edited setup cards on explicit start', state: emptyState(), fallback: setupCards, cards: setupCards, incomplete: false },
@@ -166,24 +168,29 @@ describe('formForReview', () => {
     {
       name: 'latest upload with footage',
       state: { ...emptyState(), uploads: [{ ...upload, footage: draftCards }, savedUpload] },
-      fallback: defaults, cards: uploadCards, incomplete: false,
+      fallback: defaults, cards: uploadCards, incomplete: false, archive: true,
+    },
+    {
+      name: 'the fallback for a new review after an upload',
+      state: { ...emptyState(), uploads: [savedUpload] },
+      fallback: setupCards, cards: setupCards, incomplete: false,
     },
     {
       name: 'legacy archive with its date and defaults',
       state: { ...emptyState(), uploads: [savedUpload, { ...upload, talkDate: '2026-10-26' }] },
       fallback: defaults,
-      cards: [{ date: '2026-10-26', time: 'afternoon', spot: undefined, surfers: [] }], incomplete: false,
+      cards: [{ date: '2026-10-26', time: 'afternoon', spot: undefined, surfers: [] }], incomplete: false, archive: true,
     },
     {
       name: 'archive day when a legacy upload has no day',
       state: { ...emptyState(), uploads: [{ ...upload, talkDate: '' }] },
       fallback: defaults,
-      cards: [{ ...defaults[0], spot: undefined }], incomplete: false,
+      cards: [{ ...defaults[0], spot: undefined }], incomplete: false, archive: true,
     },
-  ])('returns $name', ({ state, fallback, cards, incomplete }) => {
+  ])('returns $name', ({ state, fallback, cards, incomplete, archive }) => {
     const originalState = structuredClone(state);
     const originalFallback = structuredClone(fallback);
-    const form = formForReview(state, fallback);
+    const form = formForReview(state, fallback, { archive });
 
     expect(form).toStrictEqual({ cards, incomplete });
     form.cards[0].surfers.push('another-surfer');
@@ -246,7 +253,34 @@ describe('hasWork', () => {
   });
 });
 
+describe('dayLocked', () => {
+  const empty = { log, sessions: {}, uploaded: [] };
+  it('leaves the day free while the draft has no work', () => {
+    expect(dayLocked(null)).toBe(false);
+    expect(dayLocked(empty)).toBe(false);
+  });
+  it('locks it once the draft has an event or an uploaded part', () => {
+    expect(dayLocked(working().draft)).toBe(true);
+    expect(dayLocked({ ...empty, uploaded: ['x.jpg'] })).toBe(true);
+  });
+});
+
 describe('withFootage', () => {
+  it('moves an empty draft to the new first day, keeping its time', () => {
+    const draft = { log, sessions: {}, uploaded: [] };
+    const footage: Footage[] = [{ date: '2026-10-29', time: 'morning', surfers: [] }];
+    const edited = withFootage(draft, footage);
+    expect(edited.log).toEqual({ ...log, talkDate: '2026-10-29', group: '2026-10-29_183012', footage });
+  });
+
+  it('keeps the day of a draft with work', () => {
+    const draft = working().draft!;
+    const footage: Footage[] = [{ date: '2026-10-29', time: 'morning', surfers: [] }];
+    const edited = withFootage(draft, footage);
+    expect(edited.log.talkDate).toBe(draft.log.talkDate);
+    expect(edited.log.group).toBe(draft.log.group);
+  });
+
   it('restarts a failed JSON upload while preserving the legacy draft and completed capture', async () => {
     const state = working();
     const draft = state.draft!;
