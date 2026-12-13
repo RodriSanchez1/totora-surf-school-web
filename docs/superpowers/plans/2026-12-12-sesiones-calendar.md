@@ -25,7 +25,7 @@
 
 ### Task 1 · Validate the public day format · Sonnet
 
-- [ ] Add the two synthetic fixtures under `tests/fixtures/sessions/` and the schema with its tests. Use the following February fixture and a second file with `date: "2024-03-01"`, one morning at South and the same Sky-coloured surfer. Both dates are historical so the two month routes remain available. Use the file names as specified in the map.
+- [x] Add the two synthetic fixtures under `tests/fixtures/sessions/` and the schema with its tests. Use the following February fixture and a second file with `date: "2024-03-01"`, one morning at South and the same Sky-coloured surfer. Both dates are historical so the two month routes remain available. Use the file names as specified in the map.
 
   ```yaml
   date: 2024-02-29

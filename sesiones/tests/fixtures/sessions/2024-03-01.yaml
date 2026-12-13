@@ -1,0 +1,5 @@
+date: "2024-03-01"
+sessions:
+  - time: morning
+    spot: South
+    surfers: [{ id: wave, name: Luz, color: sky }]

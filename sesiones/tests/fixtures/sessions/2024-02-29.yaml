@@ -1,0 +1,7 @@
+date: 2024-02-29
+sessions:
+  - time: afternoon
+    surfers: [{ id: wave, name: Luz, color: sky }]
+  - time: morning
+    spot: North
+    surfers: [{ id: wave, name: Luz, color: sky }, { id: reef, name: Sol, color: green }]
