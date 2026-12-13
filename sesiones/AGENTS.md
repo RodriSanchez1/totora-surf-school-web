@@ -82,6 +82,13 @@ To seed students in bulk (developer):
 2. `npm run avatars` writes `public/avatars/<id>.svg`. The script draws the same avatar the editor draws in the browser (`src/editor/lib/roster/avatar.ts`).
 3. `npm run build`.
 
+### Add a session day  ·  Sonnet
+
+1. Download `meta.json` and, if available, `students.json` from Drive to a directory outside the git checkout. If Drive has more than one `students.json`, use the one with the earliest creation date. You can use a review log in place of `meta.json` if it contains a top-level `footage` array.
+2. From `sesiones/`, run `npm run sessions:import -- /path/to/meta.json /path/to/students.json`. Omit the second path to use the students seeded in `src/data/editor.yaml` and any details already saved for the day. The command runs locally and writes or updates `src/data/sessions/<YYYY-MM-DD>.yaml` for each imported day.
+3. A `Missing student ID` warning means the importer could not resolve the ID and used it as the display name with a default colour. Download the Drive roster and rerun the same import with `students.json` to fill in the name and colour. Review any warning that remains before publishing the day.
+4. Before committing, inspect only the resulting day YAML for the date, morning or afternoon, spot, and surfers’ first names and colours. Commit only those day files. Keep the downloaded JSON outside git.
+
 ### Turn on the Drive upload  ·  human
 
 The editor uploads captures and review logs straight from the browser to a Drive folder (Google Identity Services, `drive.file` scope). There is no server and no secret: the client ID and the folder ID are public.
