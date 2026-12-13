@@ -39,13 +39,15 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### sesiones
 
 #### sesiones-9 · Sessions site: monthly calendar and session pages
-- stage: spec-approved
+- stage: planned
 - turn: night
 - issue: #9
 - base: feat/sesiones-9
 - branch: feat/sesiones-9
 - spec: docs/superpowers/specs/2026-12-11-sesiones-calendar-design.md
 - question: Not blocking v1: may captures or analysis per student show on the public noindex site? Needed before sesiones-10 shows anything per student.
+- worktree: .claude/worktrees/sesiones-9
+- plan: docs/superpowers/plans/2026-12-12-sesiones-calendar.md
 
 #### sesiones-10 · Analysis pipeline for Totora (transcription + insights in 3 languages)
 - stage: brainstorm
@@ -160,3 +162,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-12 11:06 · editor-simple · day thread takes Task 5 (real browser check, screenshots, final review, PR); turn: day
 - 2026-12-12 15:00 · env-pr-screenshots · owner asked: every UI change shows its screenshots in the PR; rule in root CLAUDE.md, PR #26 opened (f14cf07); pr-screenshots branch created
 - 2026-12-12 15:00 · editor-simple · Task 5 in a day thread: Chromium run with a stubbed Drive (all flows, uploaded JSON carry the session), 390 px start button fixed; final review found 5 issues (new review inherited the last upload's date, day locked too early, recording, Space focus, silent archive save), all fixed and rechecked; 430 tests, build:all OK; PR #27 opened against feat/editor-7 (4ae5abb)
+- 2026-12-12 23:06 · sesiones-9 · night: The sesiones-9 plan is ready for the host to mark planned. An independent Codex reviewer replaced Opus. The plan preserves distinct surf spots and covers invalid dates, email addresses used as names, and rosterless retries. The public-image decision remains with sesiones-10.
