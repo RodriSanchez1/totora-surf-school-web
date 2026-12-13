@@ -140,7 +140,7 @@
 
 ### Task 3 · Compute the month model and translated labels · Sonnet
 
-- [ ] Add UTC civil-date helpers to `src/lib/session-calendar.ts` with focused tests in `tests/session-calendar.test.ts`. Run `npm test -- tests/session-calendar.test.ts` red first. Implement `monthCells(month): (string | null)[]` as full Monday–Sunday weeks, `calendarRange(dates, today): {homeMonth: string; months: string[]}`, and `utcDay(iso)` for Intl formatting. Treat YYYY-MM-DD as a calendar date. Move between months using the first day at UTC midnight.
+- [x] Add UTC civil-date helpers to `src/lib/session-calendar.ts` with focused tests in `tests/session-calendar.test.ts`. Run `npm test -- tests/session-calendar.test.ts` red first. Implement `monthCells(month): (string | null)[]` as full Monday–Sunday weeks, `calendarRange(dates, today): {homeMonth: string; months: string[]}`, and `utcDay(iso)` for Intl formatting. Treat YYYY-MM-DD as a calendar date. Move between months using the first day at UTC midnight.
 
   ```ts
   export function utcDay(iso: string) { return new Date(iso + 'T00:00:00Z'); }
