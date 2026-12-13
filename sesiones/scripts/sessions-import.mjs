@@ -1,7 +1,11 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { z } from 'astro/zod';
+import { CORE_SCHEMA, dump, load } from 'js-yaml';
 import { ACCENTS } from '../src/editor/lib/accents.ts';
 import { mergeFootage, TIMES_OF_DAY } from '../src/editor/lib/footage.ts';
-import { sessionDate, surferSchema } from '../src/lib/session-day.ts';
+import { dayId, sessionDate, sessionDaySchema, surferSchema } from '../src/lib/session-day.ts';
 
 export const footageInputSchema = z.object({
   footage: z.array(z.object({
@@ -86,4 +90,109 @@ export function mergeDays(footage, existingDays, seeds, rosterStudents) {
     days.set(date, day);
   }
   return { days: [...days.values()], unknownIds: [...unknownIds].sort() };
+}
+
+/** @param {string} path @param {string} contents @param {'JSON' | 'YAML'} format */
+function parseDocument(path, contents, format) {
+  try {
+    return format === 'JSON' ? JSON.parse(contents) : load(contents, { schema: CORE_SCHEMA });
+  } catch {
+    // Parser errors can include excerpts from private input.
+    throw new Error(`${path}: invalid ${format}`);
+  }
+}
+
+const students = z.array(z.unknown());
+const seedDocument = z.tuple([z.object({ students: students.default([]) })]);
+const rosterDocument = z.object({ students });
+
+/** @param {string} path @param {unknown[]} entries */
+function publicStudents(path, entries) {
+  return entries.map((entry, index) => {
+    const person = surferSchema.safeParse(entry);
+    if (person.success) return person.data;
+
+    const id = z.object({ id: surferSchema.shape.id }).safeParse(entry);
+    const label = id.success ? `student ${id.data.id}` : `student #${index + 1}`;
+    throw new Error(`${path}: invalid public fields for ${label} (expected an id, name and colour)`);
+  });
+}
+
+/** @param {string} inputPath @param {string | undefined} rosterPath @param {string} projectDir */
+export async function importFile(inputPath, rosterPath, projectDir) {
+  const sourcePath = resolve(projectDir, inputPath);
+  const input = footageInputSchema.safeParse(parseDocument(sourcePath, await readFile(sourcePath, 'utf8'), 'JSON'));
+  if (!input.success) {
+    const field = input.error.issues[0].path.join('.') || 'footage';
+    throw new Error(`${sourcePath}: invalid footage input (${field})`);
+  }
+  const { footage } = input.data;
+
+  const seedPath = join(projectDir, 'src/data/editor.yaml');
+  const seed = seedDocument.safeParse(parseDocument(seedPath, await readFile(seedPath, 'utf8'), 'YAML'));
+  if (!seed.success) throw new Error(`${seedPath}: expected one editor configuration with optional students`);
+  const seeds = publicStudents(seedPath, seed.data[0].students);
+
+  let rosterStudents = [];
+  if (rosterPath !== undefined) {
+    const path = resolve(projectDir, rosterPath);
+    const roster = rosterDocument.safeParse(parseDocument(path, await readFile(path, 'utf8'), 'JSON'));
+    if (!roster.success) throw new Error(`${path}: expected a students array`);
+    rosterStudents = publicStudents(path, roster.data.students);
+  }
+
+  const sessionsDir = join(projectDir, 'src/data/sessions');
+  const existingDays = [];
+  const existingContents = new Map();
+  for (const date of new Set(footage.map(card => card.date))) {
+    const filename = `${date}.yaml`;
+    const path = join(sessionsDir, filename);
+    let contents;
+    try {
+      contents = await readFile(path, 'utf8');
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') continue;
+      throw error;
+    }
+    const day = sessionDaySchema.safeParse(parseDocument(path, contents, 'YAML'));
+    if (!day.success) throw new Error(`${path}: invalid session day`);
+    dayId(filename, day.data.date);
+    existingDays.push(day.data);
+    existingContents.set(date, contents);
+  }
+
+  const result = mergeDays(footage, existingDays, seeds, rosterStudents);
+  const changes = result.days.map(day => ({
+    date: day.date,
+    contents: dump(sessionDaySchema.parse(day)),
+  })).filter(({ date, contents }) => contents !== existingContents.get(date));
+
+  if (changes.length) await mkdir(sessionsDir, { recursive: true });
+  for (const { date, contents } of changes) {
+    const path = join(sessionsDir, `${date}.yaml`);
+    const temporary = `${path}.${randomUUID()}.tmp`;
+    try {
+      await writeFile(temporary, contents, { flag: 'wx' });
+      await rename(temporary, path);
+    } catch (error) {
+      await rm(temporary, { force: true });
+      throw error;
+    }
+  }
+  return result;
+}
+
+if (import.meta.main) {
+  const usage = 'Usage: npm run sessions:import -- <file.json> [students.json]';
+  const args = process.argv.slice(2);
+  try {
+    if (args.length < 1 || args.length > 2 || args.some(arg => !arg || arg.startsWith('-'))) {
+      throw new Error(usage);
+    }
+    const { unknownIds } = await importFile(args[0], args[1], process.cwd());
+    for (const id of unknownIds) console.warn(`Missing student ID: ${id}. Rerun with students.json to resolve it.`);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'Session import failed');
+    process.exitCode = 1;
+  }
 }

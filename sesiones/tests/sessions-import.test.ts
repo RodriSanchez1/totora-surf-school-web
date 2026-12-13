@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { footageInputSchema, mergeDays } from '../scripts/sessions-import.mjs';
+import { spawnSync } from 'node:child_process';
+import { closeSync, openSync, readFileSync } from 'node:fs';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dump, load } from 'js-yaml';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { footageInputSchema, importFile, mergeDays } from '../scripts/sessions-import.mjs';
 import type { SessionDay } from '../src/lib/session-day';
 
 const firstDay = '2024-02-29';
@@ -9,6 +16,111 @@ const seeded = { id: 'sol', name: 'Sol', color: 'sky' } as const;
 const unknown = { id: 'unknown', name: 'unknown', color: 'red' } as const;
 const seeds = [{ ...renamed, name: 'Old Name', color: 'green' as const }, { ...seeded, name: 'Sol Example' }];
 const roster = [{ ...renamed, name: 'Ada Example', email: 'ada@example.test', notes: 'Private notes' }];
+
+describe('sessions importer', () => {
+  let projectDir: string;
+  let input: string;
+  let rosterPath: string;
+  let dayFile: string;
+  let secondFile: string;
+  const script = fileURLToPath(new URL('../scripts/sessions-import.mjs', import.meta.url));
+  const card = { date: firstDay, time: 'morning', surfers: ['ada', 'unknown'] };
+
+  beforeEach(async () => {
+    projectDir = await mkdtemp(join(tmpdir(), 'sessions-import-'));
+    const dataDir = join(projectDir, 'src/data');
+    await mkdir(dataDir, { recursive: true });
+    input = join(projectDir, 'meta.json');
+    rosterPath = join(projectDir, 'students.json');
+    dayFile = join(dataDir, 'sessions', `${firstDay}.yaml`);
+    secondFile = join(dataDir, 'sessions', `${secondDay}.yaml`);
+    await writeFile(join(dataDir, 'editor.yaml'), dump([{ students: seeds }]));
+    await writeFile(input, JSON.stringify({ footage: [card] }));
+  });
+
+  afterEach(async () => {
+    await rm(projectDir, { recursive: true, force: true });
+  });
+
+  function cli(...args: string[]) {
+    const output = join(projectDir, 'cli-output.txt');
+    const fd = openSync(output, 'w');
+    try {
+      const result = spawnSync(process.execPath, [script, ...args], { cwd: projectDir, stdio: ['ignore', fd, fd] });
+      if (result.error) throw result.error;
+      return { status: result.status, output: readFileSync(output, 'utf8') };
+    } finally {
+      closeSync(fd);
+    }
+  }
+
+  it('writes public YAML, merges a roster update and leaves unrelated days and retries untouched', async () => {
+    await importFile(input, undefined, projectDir);
+    expect(load(await readFile(dayFile, 'utf8'))).toStrictEqual({
+      date: firstDay, sessions: [{ time: 'morning', surfers: [{ ...seeds[0], name: 'Old' }, unknown] }],
+    });
+    const unrelated = 'intentionally invalid: [';
+    await writeFile(secondFile, unrelated);
+    await writeFile(rosterPath, JSON.stringify({ students: roster }));
+    await writeFile(input, JSON.stringify({ footage: [{ ...card, surfers: ['ada', 'sol'] }] }));
+    await importFile(input, rosterPath, projectDir);
+    const merged = await readFile(dayFile, 'utf8');
+    expect(load(merged)).toStrictEqual({
+      date: firstDay, sessions: [{ time: 'morning', surfers: [renamed, seeded, unknown] }],
+    });
+    await importFile(input, undefined, projectDir);
+    expect(await readFile(dayFile, 'utf8')).toBe(merged);
+    expect(await readFile(secondFile, 'utf8')).toBe(unrelated);
+  });
+
+  it('rejects an invalid affected day before changing any saved bytes', async () => {
+    await importFile(input, undefined, projectDir);
+    const original = await readFile(dayFile, 'utf8');
+    await writeFile(secondFile, 'date: 2024-02-30\nsessions: []\n');
+    await writeFile(input, JSON.stringify({ footage: [
+      { ...card, surfers: ['sol'] }, { ...card, date: secondDay },
+    ] }));
+    await expect(importFile(input, undefined, projectDir)).rejects.toThrow(secondFile);
+    expect(await readFile(dayFile, 'utf8')).toBe(original);
+  });
+
+  it('warns once per unknown id from the command line and prints usage for wrong arguments', async () => {
+    await writeFile(input, JSON.stringify({ footage: [card, { ...card, date: secondDay }] }));
+    const result = cli('meta.json');
+    expect(result.status).toBe(0);
+    expect(result.output.match(/unknown/g)).toHaveLength(1);
+    for (const args of [[], ['meta.json', 'students.json', 'extra']]) {
+      const invalid = cli(...args);
+      expect(invalid.status).toBe(1);
+      expect(invalid.output).toContain('Usage: npm run sessions:import --');
+    }
+  });
+
+  it('identifies the roster file and student id without printing the email or writing a day', async () => {
+    const email = 'private@example.test';
+    await writeFile(rosterPath, JSON.stringify({ students: [{ ...renamed, name: email }] }));
+    const result = cli(input, rosterPath);
+    expect(result.status).toBe(1);
+    expect(result.output).toContain(rosterPath);
+    expect(result.output).toContain(`student ${renamed.id}`);
+    expect(result.output).not.toContain(email);
+    await expect(readFile(dayFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('rejects missing input, malformed JSON and invalid cards without exposing input values', async () => {
+    const missing = cli('missing.json');
+    expect(missing.status).toBe(1);
+    expect(missing.output).toContain('missing.json');
+    for (const contents of ['private-metadata', JSON.stringify({ footage: [{ ...card, date: 'private-metadata' }] })]) {
+      await writeFile(input, contents);
+      const result = cli(input);
+      expect(result.status).toBe(1);
+      expect(result.output).toContain(input);
+      expect(result.output).not.toContain('private-metadata');
+    }
+    await expect(readFile(dayFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+});
 
 describe('footage input', () => {
   it('projects only public footage fields and normalizes spots', () => {

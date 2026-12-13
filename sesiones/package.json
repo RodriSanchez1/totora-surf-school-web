@@ -9,7 +9,8 @@
     "check": "astro check",
     "test": "vitest run",
     "shots": "node scripts/shots.mjs",
-    "avatars": "node scripts/avatars.mjs"
+    "avatars": "node scripts/avatars.mjs",
+    "sessions:import": "node scripts/sessions-import.mjs"
   },
   "engines": {
     "node": ">=24"
