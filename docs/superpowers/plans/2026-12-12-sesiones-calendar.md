@@ -80,7 +80,7 @@
 
   In the test, also pass a synthetic two-word name and a private roster field through the schema. Assert the public result contains exactly `id`, first name and `color`. Reject an email used as the display name, including when it is the first word of a longer value. Repeat the focused test and expect green.
 
-- [ ] Register the collection alongside `site` and `editor` in `src/content.config.ts`. Use `glob` from `astro/loaders` and expose the real filename to validation before Astro generates a slug. A production build with no days must succeed. The glob accepts any direct YAML filename so a misspelling is visible to validation. Astro's timestamp decoder can turn an unquoted impossible date into the following day before passing it to `generateId`. Verify the original scalar using the existing js-yaml core schema, which keeps plain dates as strings. Use the already validated ISO id for the file URL.
+- [x] Register the collection alongside `site` and `editor` in `src/content.config.ts`. Use `glob` from `astro/loaders` and expose the real filename to validation before Astro generates a slug. A production build with no days must succeed. The glob accepts any direct YAML filename so a misspelling is visible to validation. Astro's timestamp decoder can turn an unquoted impossible date into the following day before passing it to `generateId`. Verify the original scalar using the existing js-yaml core schema, which keeps plain dates as strings. Use the already validated ISO id for the file URL.
 
   ```ts
   import { readFileSync } from 'node:fs';
