@@ -171,7 +171,7 @@
 
   Assert February 2024 has three leading blanks, day 29 and three trailing blanks, February 2021 has 28 cells starting on Monday and August 2021 needs six weeks. Cross December/January with an empty intermediate month, give dates out of order, and check empty input yields one build-month route. In `src/lib/site.ts` export `loadCalendar()`: use `getCollection('sessions')`, map to data sorted by date, and `todayIn((await loadEditorConfig()).timeZone, instant)` using the existing `src/editor/lib/calendar.ts` helper. Use one module-level build instant across calls. Return `{ days, today, ...calendarRange(days.map(d => d.date), today) }`. Test the school-clock boundary with `2024-03-01T02:00:00Z` and the configured Lima zone in a test case (still February). Run the focused test, existing editor calendar test and `npm run check`. Expect green.
 
-- [ ] Add the following site strings to the typed ES/EN/PT tables in `src/lib/i18n.ts`. Use `site.htmlLang` (including `pt-BR`) for all Intl formatters. Keep route generation driven by `langPaths()`.
+- [x] Add the following site strings to the typed ES/EN/PT tables in `src/lib/i18n.ts`. Use `site.htmlLang` (including `pt-BR`) for all Intl formatters. Keep route generation driven by `langPaths()`.
 
   | Key | es | en | pt |
   | --- | --- | --- | --- |
