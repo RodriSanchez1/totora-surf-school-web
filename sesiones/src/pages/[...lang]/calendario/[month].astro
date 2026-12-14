@@ -1,0 +1,17 @@
+---
+import { langPaths } from '../../../lib/i18n';
+import { loadCalendar } from '../../../lib/site';
+import HomeView from '../../../views/HomeView.astro';
+
+export async function getStaticPaths() {
+  const { months } = await loadCalendar();
+  return langPaths().flatMap(({ params, props }) => months.map(month => ({
+    params: { ...params, month },
+    props: { ...props, month },
+  })));
+}
+
+const { lang, month } = Astro.props;
+---
+
+<HomeView lang={lang} month={month} />

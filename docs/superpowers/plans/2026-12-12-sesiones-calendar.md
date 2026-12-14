@@ -225,7 +225,7 @@
 
 ### Task 5 · Connect the static pages · Sonnet
 
-- [ ] Extend `src/views/HomeView.astro` with `month?: string`. Load the shared model and render MonthCalendar with `month ?? homeMonth` immediately below the existing h1. On home keep the intro, instructor heading, Spanish editor link via `pathFor(DEFAULT_LANG, 'editor', base)` and editor description below the calendar. Use the same view on a month route; show the instructor block only on home. Preserve the BaseLayout shell and its noindex and language-switch behavior on every public route. The existing index continues to pass just `lang`. Add `src/pages/[...lang]/calendario/[month].astro` with these static paths and render `<HomeView lang={lang} month={month} />`.
+- [x] Extend `src/views/HomeView.astro` with `month?: string`. Load the shared model and render MonthCalendar with `month ?? homeMonth` immediately below the existing h1. On home keep the intro, instructor heading, Spanish editor link via `pathFor(DEFAULT_LANG, 'editor', base)` and editor description below the calendar. Use the same view on a month route; show the instructor block only on home. Preserve the BaseLayout shell and its noindex and language-switch behavior on every public route. The existing index continues to pass just `lang`. Add `src/pages/[...lang]/calendario/[month].astro` with these static paths and render `<HomeView lang={lang} month={month} />`.
 
   ```ts
   export async function getStaticPaths() {
