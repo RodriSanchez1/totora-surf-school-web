@@ -7,6 +7,7 @@
 import SiteHeader from '../components/SiteHeader.astro';
 import AudioUploader from '../editor/components/AudioUploader.astro';
 import Avatar from '../editor/components/Avatar.astro';
+import ArchivedReviews from '../editor/components/ArchivedReviews.astro';
 import ConfirmDialog from '../editor/components/ConfirmDialog.astro';
 import StudentPicker from '../editor/components/StudentPicker.astro';
 import ReviewKeys from '../editor/components/ReviewKeys.astro';
@@ -325,6 +326,38 @@ const fmt = (r: number) => r.toFixed(2);
           confirm: t('es', 'review.deleteClipYes'),
         }}
       />
+    </div>
+
+    <p class="state">the split question (the body is built by the page from the counts)</p>
+    <div class="row">
+      <ConfirmDialog
+        lang="es"
+        id="confirm-demo-split"
+        demo={{
+          title: t('es', 'review.splitTitle'),
+          body: format(t('es', 'review.splitBody'), {
+            clips: format(t('es', 'review.splitClips'), { n: 2 }),
+            students: format(t('es', 'review.splitStudents'), { n: 2 }),
+            record: format(t('es', 'review.splitRecord'), { n: 1 }),
+            archive: 'Videos',
+          }),
+          confirm: t('es', 'review.splitYes'),
+        }}
+      />
+    </div>
+
+    <h2 class="section-title">ArchivedReviews</h2>
+    <p class="state">the archived reviews of the archive folder, opened from the bar: with rows, and empty</p>
+    <div class="row">
+      <ArchivedReviews
+        lang="es"
+        demo={[
+          { day: '8 de diciembre', clips: 12, names: 'Ana, Leo, Mara' },
+          { day: '1 de diciembre', clips: 1, names: 'Leo' },
+          { day: '24 de noviembre', clips: 7, names: 'Ana, Beto, Caro, Dani, Eli, Fede' },
+        ]}
+      />
+      <ArchivedReviews lang="es" demo={[]} />
     </div>
 
     <h2 class="section-title">ToolIcon</h2>

@@ -61,3 +61,15 @@ describe('FolderStore', () => {
     expect((await videosIn(root.handle)).map((v) => v.file.name)).toEqual(['C0001.MP4']);
   });
 });
+
+describe('FolderStore with an empty base', () => {
+  it('keeps review.json and captures at the root of the folder', async () => {
+    const root = new FakeDir('analisis');
+    const store = new FolderStore(root.handle, []);
+    await store.saveState(tagged);
+    await store.saveCapture('a.jpg', new Blob(['jpeg']));
+    expect([...root.entries.keys()].sort()).toEqual(['captures', 'review.json']);
+    expect(await store.state()).toEqual(tagged);
+    expect(await (await store.capture('a.jpg'))!.text()).toBe('jpeg');
+  });
+});

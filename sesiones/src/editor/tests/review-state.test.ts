@@ -10,6 +10,7 @@ import {
   fromDraft,
   hasTags,
   hasWork,
+  markSplit,
   parseState,
   pendingClips,
   setTags,
@@ -177,5 +178,20 @@ describe('parseState', () => {
   it('throws on something that is not a state', () => {
     expect(() => parseState('{"version":2}')).toThrow();
     expect(() => parseState('not json')).toThrow();
+  });
+});
+
+describe('split', () => {
+  const record = { at: '2026-12-08T10:00:00.000Z', to: ['Alumnos/Ana/2026-12-07/a.MP4'], modified: 5 };
+  it('markSplit adds the record without touching the tags', () => {
+    const state = setTags(emptyState(), 'a.MP4', { surfers: ['ana'], kinds: [] });
+    const out = markSplit(state, 'a.MP4', record);
+    expect(out.split).toEqual({ 'a.MP4': record });
+    expect(out.clips).toEqual(state.clips);
+  });
+  it('parseState keeps split when present and adds none when absent', () => {
+    expect('split' in parseState(JSON.stringify(emptyState()))).toBe(false);
+    const withSplit = markSplit(emptyState(), 'a.MP4', record);
+    expect(parseState(JSON.stringify(withSplit)).split).toEqual({ 'a.MP4': record });
   });
 });
