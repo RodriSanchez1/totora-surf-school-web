@@ -271,7 +271,7 @@
 
   Expect exactly two day pages per language and one month page for every month from February 2024 through the build month. On home, March 2024 appears even when the build month is later. Follow February's next arrow and March's previous arrow. For every language check the day link, language switch preserving the day, back link, noindex tag, distinct surfer count of two on February 29, two marks, two session cards with morning first, optional spot omitted on afternoon, and disabled navigation at the ends. Inspect an intervening empty month. In a separate build of this same disposable copy, rename a fixture to a different valid date and expect a nonzero exit naming the file. Restore it, substitute an invalid colour and expect validation failure. Also test an email address as a surfer name in the authored YAML, and a file named `2023-03-01.yaml` with the unquoted scalar `date: 2023-02-29`. Each build must fail. Restore the two original fixtures and rebuild successfully before screenshots. Keep the untouched production build available for comparison.
 
-- [ ] Recreate the disposable fixture build with the preceding shell block if this unit starts in a fresh host session. Serve `"$preview_dir/www"` with `python3 -m http.server 4417 --bind 127.0.0.1 --directory "$preview_dir/www"`. From the worktree's `sesiones/`, run the supplied screenshot tool. Inspect both widths of every requested page, zooming into the calendar and card sections in the two long catalog screenshots. Capture a focused crop with Playwright's locator screenshot when attaching the catalog examples to the PR. Stop the server afterwards.
+- [x] Recreate the disposable fixture build with the preceding shell block if this unit starts in a fresh host session. Serve `"$preview_dir/www"` with `python3 -m http.server 4417 --bind 127.0.0.1 --directory "$preview_dir/www"`. From the worktree's `sesiones/`, run the supplied screenshot tool. Inspect both widths of every requested page, zooming into the calendar and card sections in the two long catalog screenshots. Capture a focused crop with Playwright's locator screenshot when attaching the catalog examples to the PR. Stop the server afterwards.
 
   ```sh
   npm run shots -- http://127.0.0.1:4417 "$preview_dir/shots" \
@@ -281,6 +281,8 @@
   ```
 
   Expect 12 HTTP 200 screenshots across 390px and 1280px. Check Monday alignment, current-day outline (visit the build month for this check), link focus and tap area, legible marks, wrapping of translated headings and spots, and contrast in both themes. With keyboard only, reach a marked day, follow it and return to the same month. Verify the mobile layout has no horizontal scrolling. Record actual screenshot paths for the host's PR, including fixture context and any corrections made after inspection. Keep synthetic input and generated builds out of production data.
+
+  The host-local screenshot manifest is `/tmp/sesiones-9-task6.ivi1yz/shots/README.md`. It lists the 12 inspected page captures and eight focused catalog crops for the PR, plus keyboard focus, the build-day outline and English and Portuguese day pages. The captures use the two synthetic dates from the disposable fixture build. Firefox loaded the generated files through Playwright request interception after the sandbox blocked the local server and Chromium. The keyboard round trip, 47.7 × 44 px mobile tap target, mobile wrapping and contrast in both themes passed. Independent Codex review agreed. No visual corrections were needed.
 
 ## Handoff for the PR
 
