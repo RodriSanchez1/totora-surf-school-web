@@ -1,0 +1,65 @@
+---
+import { t, type Lang } from '../lib/i18n';
+import type { Session } from '../lib/session-day';
+
+interface Props {
+  lang: Lang;
+  session: Session;
+}
+
+const { lang, session } = Astro.props;
+const locale = t(lang, 'site.htmlLang');
+const time = t(lang, session.time === 'morning' ? 'session.morning' : 'session.afternoon');
+---
+
+<article class="session-card">
+  <h2>{time}{session.spot && ' · ' + session.spot}</h2>
+  <h3>{t(lang, 'session.surfers')}</h3>
+  <ul role="list">
+    {session.surfers.map(({ name, color }) => (
+      <li>
+        <span aria-hidden="true" class="chip" style={`--accent: var(--c-${color})`}>
+          {Array.from(name)[0]?.toLocaleUpperCase(locale)}
+        </span>
+        {name}
+      </li>
+    ))}
+  </ul>
+</article>
+
+<style>
+  .session-card {
+    padding: var(--s-4);
+    color: var(--c-ink);
+    background: var(--c-paper);
+    border: var(--border);
+    border-radius: var(--radius);
+    overflow-wrap: anywhere;
+  }
+  h2 {
+    margin: 0 0 var(--s-3);
+    font: 20px/1.2 var(--font-head);
+  }
+  h3 {
+    margin: 0;
+    font: var(--h3-size)/1.2 var(--font-strong);
+    text-transform: var(--head-case);
+    letter-spacing: var(--head-tracking);
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-2) var(--s-4);
+    margin: var(--s-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+  }
+  li .chip {
+    flex-shrink: 0;
+  }
+</style>

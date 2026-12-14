@@ -1,0 +1,47 @@
+---
+import BaseLayout from '../../../components/BaseLayout.astro';
+import SessionCard from '../../../components/SessionCard.astro';
+import { TIMES_OF_DAY } from '../../../editor/lib/footage';
+import { langPaths, pathFor, t } from '../../../lib/i18n';
+import { utcDay } from '../../../lib/session-calendar';
+import { loadCalendar, loadSite } from '../../../lib/site';
+
+export async function getStaticPaths() {
+  const { days, months } = await loadCalendar();
+  return langPaths().flatMap(({ params, props }) => days.map(day => {
+    const month = day.date.slice(0, 7);
+    return {
+      params: { ...params, day: day.date },
+      props: { ...props, day, back: months.includes(month) ? `calendario/${month}` : '' },
+    };
+  }));
+}
+
+const { lang, day, back } = Astro.props;
+const site = await loadSite();
+const date = new Intl.DateTimeFormat(t(lang, 'site.htmlLang'), {
+  dateStyle: 'full',
+  timeZone: 'UTC',
+}).format(utcDay(day.date));
+const sessions = [...day.sessions].sort((a, b) =>
+  TIMES_OF_DAY.indexOf(a.time) - TIMES_OF_DAY.indexOf(b.time),
+);
+const backHref = pathFor(lang, back, import.meta.env.BASE_URL);
+---
+
+<BaseLayout title={`${date} · ${site.name}`} lang={lang}>
+  <div class="wrap">
+    <h1 class="section-title">{date}</h1>
+    <div class="session-list">
+      {sessions.map(session => <SessionCard lang={lang} session={session} />)}
+    </div>
+    <p><a href={backHref}><span aria-hidden="true">‹</span> {t(lang, 'session.back')}</a></p>
+  </div>
+</BaseLayout>
+
+<style>
+  .session-list {
+    display: grid;
+    gap: var(--s-3);
+  }
+</style>

@@ -1,0 +1,190 @@
+---
+import { dayLabel, pathFor, surferCount, t, type Lang } from '../lib/i18n';
+import { monthCells, utcDay } from '../lib/session-calendar';
+import type { SessionDay } from '../lib/session-day';
+
+interface Props {
+  lang: Lang;
+  month: string;
+  today: string;
+  days: SessionDay[];
+  months: string[];
+  demo?: boolean;
+}
+
+const { lang, month, today, days, months, demo = false } = Astro.props;
+const locale = t(lang, 'site.htmlLang');
+const dateText = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
+const monthText = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const weekdayText = new Intl.DateTimeFormat(locale, { weekday: 'narrow', timeZone: 'UTC' });
+const fullWeekdayText = new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' });
+const dayHref = (date: string) => demo ? '#session-card' : pathFor(lang, 'sesion/' + date, import.meta.env.BASE_URL);
+const monthHref = (value: string) => demo ? '#month-calendar' : pathFor(lang, 'calendario/' + value, import.meta.env.BASE_URL);
+
+const first = utcDay(`${month}-01`);
+const cells = monthCells(month);
+const weeks = Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7));
+const monday = first.getUTCDate() - (first.getUTCDay() + 6) % 7;
+const weekdays = Array.from({ length: 7 }, (_, index) => {
+  const day = new Date(first);
+  day.setUTCDate(monday + index);
+  return day;
+});
+const navigation = [-1, 1].map((offset) => {
+  const adjacent = new Date(first);
+  adjacent.setUTCMonth(first.getUTCMonth() + offset);
+  const target = adjacent.toISOString().slice(0, 7);
+  return {
+    href: months.includes(target) ? monthHref(target) : undefined,
+    label: t(lang, offset < 0 ? 'calendar.previous' : 'calendar.next'),
+    arrow: offset < 0 ? '‹' : '›',
+  };
+});
+const monthDays = days.filter((day) => day.date.slice(0, 7) === month)
+  .sort((left, right) => left.date.localeCompare(right.date));
+const daysByDate = new Map(monthDays.map((day) => [day.date, day]));
+---
+
+<section aria-label={t(lang, 'calendar.title')}>
+  <div class="month-heading">
+    <h2>{monthText.format(first)}</h2>
+    {navigation.map(({ href, label, arrow }) => href ? (
+      <a class="btn small month-arrow" aria-label={label} href={href}>{arrow}</a>
+    ) : (
+      <button type="button" class="btn small month-arrow" aria-label={label} disabled>{arrow}</button>
+    ))}
+  </div>
+
+  <div role="table" aria-label={monthText.format(first)}>
+    <div role="row" class="week">
+      {weekdays.map((day) => (
+        <span role="columnheader" class="weekday" aria-label={fullWeekdayText.format(day)}>{weekdayText.format(day)}</span>
+      ))}
+    </div>
+    {weeks.map((week) => (
+      <div role="row" class="week">
+        {week.map((date) => {
+          if (!date) return <span role="cell"></span>;
+          const day = daysByDate.get(date);
+          const number = utcDay(date).getUTCDate();
+          const current = date === today ? 'date' : undefined;
+          return (
+            <div role="cell">
+              {day ? (
+                <a class="day session-day" href={dayHref(date)} aria-current={current}
+                  aria-label={dayLabel(lang, dateText.format(utcDay(date)), day.sessions.length)}>
+                  {number}
+                  <span class="session-marks" aria-hidden="true">
+                    {day.sessions.map(({ time }) => <span class:list={['session-mark', { morning: time === 'morning' }]}></span>)}
+                  </span>
+                </a>
+              ) : (
+                <time class="day" datetime={date} aria-current={current}>{number}</time>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    ))}
+  </div>
+
+  {monthDays.length ? (
+    <ul class="day-list">
+      {monthDays.map(({ date, sessions }) => {
+        const spots = [...new Set(sessions.flatMap(({ spot }) => spot ? [spot] : []))];
+        const surfers = new Set(sessions.flatMap((session) => session.surfers.map(({ id }) => id)));
+        const times = sessions.map(({ time }) => t(lang, time === 'morning' ? 'session.morning' : 'session.afternoon'));
+        return (
+          <li>
+            <a href={dayHref(date)}><time datetime={date}>{dateText.format(utcDay(date))}</time></a>
+            <span> · {[...spots, surferCount(lang, surfers.size)].join(' · ')}</span>
+            <span class="visually-hidden">{times.join(', ')}</span>
+          </li>
+        );
+      })}
+    </ul>
+  ) : <p>{t(lang, 'calendar.empty')}</p>}
+</section>
+
+<style>
+  .month-heading {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--s-2);
+    align-items: center;
+    margin-bottom: var(--s-2);
+  }
+  .month-heading h2 {
+    grid-area: 1 / 2;
+    margin: 0;
+    font: 20px/1.2 var(--font-head);
+    text-align: center;
+  }
+  .btn.month-arrow {
+    font-size: 22px;
+  }
+  .week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--s-1);
+    margin-bottom: var(--s-1);
+  }
+  .weekday {
+    font-family: var(--font-strong);
+    text-align: center;
+  }
+  .day {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    height: 100%;
+    border-radius: var(--radius-control);
+  }
+  .session-day {
+    position: relative;
+    background: var(--c-yellow);
+    border: var(--border);
+    font-family: var(--font-strong);
+    text-decoration: none;
+  }
+  .day[aria-current='date'] {
+    box-shadow: inset 0 0 0 var(--border-w) var(--c-ink);
+  }
+  .session-day:focus-visible {
+    z-index: 1;
+  }
+  .session-marks {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px;
+    padding-bottom: var(--s-1);
+  }
+  .session-mark {
+    width: 6px;
+    height: 6px;
+    border: 1px solid var(--c-ink);
+    border-radius: 50%;
+  }
+  .session-mark.morning {
+    background: var(--c-ink);
+  }
+  .day-list {
+    padding-inline-start: var(--s-5);
+    overflow-wrap: anywhere;
+  }
+  @media (forced-colors: active) {
+    .day[aria-current='date'] {
+      border: var(--border-w) dashed CanvasText;
+    }
+    .session-mark {
+      forced-color-adjust: none;
+      border-color: LinkText;
+    }
+    .session-mark.morning {
+      background: LinkText;
+    }
+  }
+</style>

@@ -4,6 +4,9 @@
  * Before creating a new component, check whether it already exists here. If you create one, add it here.
  * Demo students use the avatars in public/avatars/demo-*.svg (made up, not real people).
  */
+import { load } from 'js-yaml';
+import MonthCalendar from '../components/MonthCalendar.astro';
+import SessionCard from '../components/SessionCard.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import AudioUploader from '../editor/components/AudioUploader.astro';
 import Avatar from '../editor/components/Avatar.astro';
@@ -18,9 +21,13 @@ import type { SeedStudent } from '../editor/lib/roster/roster';
 import { format, t } from '../editor/i18n';
 import { cursorSvg, ICONS, type IconName } from '../editor/lib/review/icons';
 import { checkPairs, parseColors } from '../lib/contrast';
+import { calendarRange } from '../lib/session-calendar';
+import { sessionDaySchema } from '../lib/session-day';
 import { loadSite } from '../lib/site';
 import { THEME_TOKENS, THEMES, type Theme } from '../styles/themes/registry';
 import tokens from '../styles/tokens.css?raw';
+import februaryFixture from '../../tests/fixtures/sessions/2024-02-29.yaml?raw';
+import marchFixture from '../../tests/fixtures/sessions/2024-03-01.yaml?raw';
 
 const site = await loadSite();
 const colors = parseColors(tokens);
@@ -43,6 +50,10 @@ const shadows = ['--shadow', '--shadow-hover', '--shadow-press'];
 const audioStates = ['login', 'ready', 'recording', 'cut', 'uploading', 'done', 'error'] as const;
 const audioDemo = { driveFolder: 'demo', googleClientId: 'demo.apps.googleusercontent.com', contact: 'el organizador' };
 const demoSpots = ['Playa A', 'Playa B'];
+const demoDays = [februaryFixture, marchFixture].map((fixture) => sessionDaySchema.parse(load(fixture)));
+const [firstDemoDay, lastDemoDay] = demoDays;
+const { months: demoMonths } = calendarRange(demoDays.map(({ date }) => date), lastDemoDay.date);
+const demoSessions = firstDemoDay.sessions;
 const demoStudents: SeedStudent[] = [
   { id: 'demo-ana', name: 'Ana', color: 'sky' },
   { id: 'demo-leo', name: 'Leo', color: 'green' },
@@ -246,6 +257,14 @@ const fmt = (r: number) => r.toFixed(2);
           </tbody>
         </table>
       </div>
+    </div>
+
+    <h2 class="section-title" id="month-calendar">MonthCalendar</h2>
+    <MonthCalendar lang="es" month={demoMonths[0]} today={lastDemoDay.date} days={demoDays} months={demoMonths} demo />
+
+    <h2 class="section-title" id="session-card">SessionCard</h2>
+    <div class="session-demos">
+      {demoSessions.map((session) => <SessionCard lang="es" session={session} />)}
     </div>
 
     <h2 class="section-title">Avatar</h2>
@@ -482,6 +501,10 @@ const fmt = (r: number) => r.toFixed(2);
     grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
     gap: var(--s-4);
     align-items: start;
+  }
+  .session-demos {
+    display: grid;
+    gap: var(--s-3);
   }
   .row {
     display: flex;
