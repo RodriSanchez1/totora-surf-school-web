@@ -173,6 +173,7 @@ const daysByDate = new Map(monthDays.map((day) => [day.date, day]));
   }
   .day-list {
     padding-inline-start: var(--s-5);
+    overflow-wrap: anywhere;
   }
   @media (forced-colors: active) {
     .day[aria-current='date'] {

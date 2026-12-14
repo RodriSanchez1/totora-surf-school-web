@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { z } from 'astro/zod';
 import { CORE_SCHEMA, dump, load } from 'js-yaml';
@@ -120,6 +120,24 @@ function publicStudents(path, entries) {
 
 /** @param {string} inputPath @param {string | undefined} rosterPath @param {string} projectDir */
 export async function importFile(inputPath, rosterPath, projectDir) {
+  const lock = join(projectDir, 'src/data/.sessions-import.lock');
+  try {
+    await mkdir(lock);
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
+      throw new Error(`Session import is locked. Retry after the active import finishes. Lock: ${lock}`);
+    }
+    throw error;
+  }
+  try {
+    return await importLocked(inputPath, rosterPath, projectDir);
+  } finally {
+    await rmdir(lock);
+  }
+}
+
+/** @param {string} inputPath @param {string | undefined} rosterPath @param {string} projectDir */
+async function importLocked(inputPath, rosterPath, projectDir) {
   const sourcePath = resolve(projectDir, inputPath);
   const input = footageInputSchema.safeParse(parseDocument(sourcePath, await readFile(sourcePath, 'utf8'), 'JSON'));
   if (!input.success) {

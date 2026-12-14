@@ -73,6 +73,21 @@ describe('sessions importer', () => {
     expect(await readFile(secondFile, 'utf8')).toBe(unrelated);
   });
 
+  it('preserves both same-day imports when a competing writer retries', async () => {
+    const afternoon = join(projectDir, 'afternoon.json');
+    await writeFile(afternoon, JSON.stringify({ footage: [{ ...card, time: 'afternoon' }] }));
+    const inputs = [input, afternoon];
+    const results = await Promise.allSettled(inputs.map(path => importFile(path, undefined, projectDir)));
+    for (const [index, result] of results.entries()) {
+      if (result.status === 'rejected') {
+        expect(result.reason.message).toMatch(/import.*retry/i);
+        await importFile(inputs[index], undefined, projectDir);
+      }
+    }
+    const saved = load(await readFile(dayFile, 'utf8')) as SessionDay;
+    expect(saved.sessions.map(session => session.time)).toEqual(['morning', 'afternoon']);
+  });
+
   it('rejects an invalid affected day before changing any saved bytes', async () => {
     await importFile(input, undefined, projectDir);
     const original = await readFile(dayFile, 'utf8');
