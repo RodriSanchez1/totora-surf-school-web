@@ -255,7 +255,7 @@
 
 ### Task 6 · Verify the two builds and collect PR evidence · Opus
 
-- [ ] Verify the complete production and fixture routes. Start in the task worktree with Node 24 and dependencies installed (`npm ci` at repo root and `npm ci` in `sesiones/` on a clean checkout). Run `npm run check && npm test && npm run build` in `sesiones/` and `npm run build:all` at repo root. Verify the empty collection on this initial checkout generates three localized homes, one build-month page per language, zero day pages, and no fixture day on any home. Check the generated HTML under `dist/sesiones/` in the combined site.
+- [x] Verify the complete production and fixture routes. Start in the task worktree with Node 24 and dependencies installed (`npm ci` at repo root and `npm ci` in `sesiones/` on a clean checkout). Run `npm run check && npm test && npm run build` in `sesiones/` and `npm run build:all` at repo root. Verify the empty collection on this initial checkout generates three localized homes, one build-month page per language, zero day pages, and no fixture day on any home. Check the generated HTML under `dist/sesiones/` in the combined site.
 
   Exercise a populated build in an isolated disposable copy of the Astro project so a test fixture never enters the real collection. From `sesiones/`, the following commands prepare the copy. Run the remaining commands in the same shell or save the printed directory. The separate node_modules directory keeps Astro's content cache local to the copy. An output directory named `sesiones` serves the matching base with a plain static file server.
 
