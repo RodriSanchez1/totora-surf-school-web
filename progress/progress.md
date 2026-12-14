@@ -39,8 +39,8 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 ### sesiones
 
 #### sesiones-9 · Sessions site: monthly calendar and session pages
-- stage: executed
-- turn: night
+- stage: pr-open
+- turn: day
 - issue: #9
 - base: feat/sesiones-9
 - branch: feat/sesiones-9
@@ -48,6 +48,7 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - question: Not blocking v1: may captures or analysis per student show on the public noindex site? Needed before sesiones-10 shows anything per student.
 - worktree: .claude/worktrees/sesiones-9
 - plan: docs/superpowers/plans/2026-12-12-sesiones-calendar.md
+- pr: https://github.com/RodriSanchez1/totora-surf-school-web/pull/28
 
 #### sesiones-10 · Analysis pipeline for Totora (transcription + insights in 3 languages)
 - stage: brainstorm
@@ -176,3 +177,4 @@ Read this first. `## Pending` is what is left, by category and priority (top fir
 - 2026-12-14 00:03 · sesiones-9 · night: Added and ticked Task 5’s localized session-day route. Independent Codex review, Astro check, all 362 tests, and the production build passed. The empty build generated zero day pages. Fixture checks passed in all three languages, including the calendar-home fallback, and I inspected Firefox screenshots at 390 and 1280 px. Ready for the host commit. sesiones-9 remains planned, with Task 6 next.
 - 2026-12-14 00:33 · sesiones-9 · night: Ticked Task 6’s route verification checkbox. Astro check, all 362 tests, the standalone and combined production builds, and Firefox checks in all three languages passed. Production generated zero session-day pages. Fixtures generated 35 months and two days per language, rejected all four invalid inputs, and rebuilt after restoration. Independent Codex review found no gaps. The root install used the offline cache with lifecycle scripts skipped after esbuild hit a sandbox permission error. The checkbox is ready for the host to commit, and sesiones-9 remains planned with screenshots next.
 - 2026-12-14 01:02 · sesiones-9 · night: Completed Task 6 and ticked the final execute checkbox. I inspected all 12 requested screenshots and eight focused catalog crops. Keyboard navigation, mobile wrapping, the build-day outline, and contrast passed independent Codex review. The sandbox blocked the local server and Chromium, so Firefox rendered the static fixture build through Playwright. The plan is ready for the host to commit and advance sesiones-9 to executed. [Screenshot manifest](/tmp/sesiones-9-task6.ivi1yz/shots/README.md)
+- 2026-12-14 01:34 · sesiones-9 · night: sesiones-9 review complete and ready for the host to open a PR against main. Fixed concurrent import data loss and mobile overflow. Astro check, 363 tests, both production builds, and Firefox visual checks passed.
